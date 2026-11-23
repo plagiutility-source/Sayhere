@@ -54,9 +54,6 @@ const EXTRA_LOCATIONS_WARNING =
 const planRank: Record<PlanId, number> = {
   free: 0,
   starter: 1,
-  pro: 2,
-  growth: 3,
-  enterprise: 4,
 };
 
 /**
@@ -66,8 +63,6 @@ const planRank: Record<PlanId, number> = {
  */
 const DEMO_FOR_PLAN: Partial<Record<PlanId, DemoScenario>> = {
   starter: "starter",
-  pro: "pro",
-  growth: "growth",
 };
 
 type PlanAction = "current" | "upgrade" | "downgrade" | "contact";
@@ -75,7 +70,6 @@ type PlanAction = "current" | "upgrade" | "downgrade" | "contact";
 function planAction(plan: Plan, current: PlanId): PlanAction {
   if (plan.id === current) return "current";
   if (!plan.self_serve) {
-    // Free is a downgrade target, Enterprise is arranged with the team.
     return plan.price_inr_paise === null ? "contact" : "downgrade";
   }
   return planRank[plan.id] > planRank[current] ? "upgrade" : "downgrade";
@@ -105,24 +99,6 @@ function statusLabel(status: string): string {
     default:
       return "Suspended";
   }
-}
-
-/**
- * Pro includes loyalty plus ONE category feature. The comparison table must
- * not imply that a Pro café also gets the CRM, or that a Pro salon also gets
- * table ordering. Free currently includes ordering but not the CRM; Growth and
- * Enterprise include both.
- */
-function categoryFeatureLabel(
-  plan: Plan,
-  feature: "ordering" | "crm",
-): string {
-  if (feature === "ordering") {
-    if (!plan.table_ordering) return "No";
-    return plan.id === "pro" ? "Café/hotel only" : "Yes";
-  }
-  if (!plan.crm) return "No";
-  return plan.id === "pro" ? "Other types only" : "Yes";
 }
 
 export function BillingContent({ demo }: { demo: DemoScenario }) {
@@ -165,8 +141,7 @@ export function BillingContent({ demo }: { demo: DemoScenario }) {
   const cancelOpen =
     cancellation?.status === "pending" || cancellation?.status === "contacted";
   const cancelFinalized = cancellation?.status === "finalized";
-  const paidPlan =
-    plan.id === "starter" || plan.id === "pro" || plan.id === "growth";
+  const paidPlan = plan.id === "starter";
   const canStartCancellation =
     paidPlan && (!cancellation || cancellation.status === "retained" || cancellation.status === "withdrawn");
 
@@ -226,8 +201,7 @@ export function BillingContent({ demo }: { demo: DemoScenario }) {
   const lowerPlan = downgradePlan ? plans[downgradePlan] : null;
   const downgradeWarnings: string[] = [];
   // business-rules.md 3: warn if current usage exceeds what the lower plan
-  // allows, regardless of the current plan's own limit (Enterprise is
-  // unlimited but still has 2 real locations and a real scan count).
+  // allows, regardless of the current plan's own limit.
   if (lowerPlan) {
     if (
       lowerPlan.monthly_scans !== null &&
@@ -377,7 +351,7 @@ export function BillingContent({ demo }: { demo: DemoScenario }) {
         <h2 id="compare-heading" className="text-[16px] font-medium text-ink">
           Plan comparison
         </h2>
-        <div className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="mt-3 grid gap-4 sm:grid-cols-2">
           {planOrder.map((id) => {
             const row = plans[id];
             const action = planAction(row, plan.id);
@@ -412,18 +386,6 @@ export function BillingContent({ demo }: { demo: DemoScenario }) {
                   <div className="flex justify-between gap-3">
                     <dt className="text-ink-muted">Loyalty</dt>
                     <dd>{row.loyalty ? "Yes" : "No"}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-ink-muted">Ordering (café/hotel)</dt>
-                    <dd className="text-right">
-                      {categoryFeatureLabel(row, "ordering")}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-ink-muted">CRM (other types)</dt>
-                    <dd className="text-right">
-                      {categoryFeatureLabel(row, "crm")}
-                    </dd>
                   </div>
                   <div className="flex justify-between gap-3">
                     <dt className="text-ink-muted">Google auto-reply</dt>
@@ -471,14 +433,6 @@ export function BillingContent({ demo }: { demo: DemoScenario }) {
             );
           })}
         </div>
-        <p className="mt-3 text-[12px] leading-relaxed text-ink-muted">
-          Pro includes loyalty plus one category feature: ordering for cafés,
-          restaurants and hotels, or the CRM for salons, gyms, retail and other
-          businesses. Growth includes both, plus Google review auto-reply.
-        </p>
-        <p className="mt-3 text-[12px] text-ink-muted">
-          Enterprise is arranged with our team and is not bought at checkout.
-        </p>
       </section>
 
       <section aria-labelledby="invoices-heading">

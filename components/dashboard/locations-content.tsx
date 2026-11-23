@@ -9,7 +9,6 @@
  * buttons are still disabled until later stages.
  */
 
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { getBrandTheme, type BrandTheme } from "@/lib/brand/theme";
@@ -24,16 +23,13 @@ import {
   type MockLocation,
 } from "@/lib/mock/locations";
 import type { BusinessProfile } from "@/lib/mock/store";
-import { absoluteUrl, spotPath } from "@/lib/rooms/links";
 import { useOrigin } from "@/lib/use-origin";
 import { limitLabel } from "@/lib/mock/plans";
 import { useMockBusiness, useMockLocations } from "@/lib/use-business";
 import { CategoryLockBadge } from "@/components/category/category-lock-badge";
 import { QrPrintDialog } from "./qr-print-dialog";
 import { ReceptionQr } from "./reception-qr";
-import { RoomsQrSection } from "@/components/rooms/owner/RoomsQrSection";
 import { normalizeCategory } from "@/lib/category/features";
-import { supportsOrdering } from "@/lib/plan-features";
 import { validateGoogleReviewUrl } from "@/lib/validation";
 import { CopyButton } from "./copy-button";
 import { DownloadIcon, PlusIcon } from "./icons";
@@ -101,11 +97,7 @@ export function LocationsContent() {
             type="button"
             disabled={atLimit}
             onClick={() => setAddOpen(true)}
-            title={
-              atLimit
-                ? "Extra locations are available on the Enterprise plan"
-                : undefined
-            }
+            title={atLimit ? "Your plan includes 1 location" : undefined}
             className="inline-flex h-10 items-center gap-2 rounded-control bg-brand-blue px-3 text-[13px] font-medium text-white hover:bg-brand-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <PlusIcon size={16} />
@@ -113,13 +105,7 @@ export function LocationsContent() {
           </button>
           {atLimit ? (
             <p className="text-[12px] text-ink-muted">
-              Extra locations are available on the Enterprise plan.{" "}
-              <Link
-                href="/contact"
-                className="font-medium text-brand-blue hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
-              >
-                Contact us
-              </Link>
+              Your plan includes 1 location.
             </p>
           ) : (
             <p className="text-[12px] text-ink-muted">
@@ -165,11 +151,8 @@ export function LocationsContent() {
                       </p>
                       <p className="mt-1 break-all text-[13px] text-ink-muted">
                         {origin
-                          ? absoluteUrl(
-                              origin,
-                              spotPath(location.slug, "reception"),
-                            )
-                          : spotPath(location.slug, "reception")}
+                          ? `${origin}/r/${location.slug}`
+                          : `/r/${location.slug}`}
                       </p>
                       <p className="mt-1 text-[12px] text-ink-muted">
                         Scans this cycle: {location.scans_used}
@@ -230,13 +213,6 @@ export function LocationsContent() {
         ) : null}
       </div>
 
-      {/* Table/room ordering types only: QR panel for the selected location.
-          The locations list, addition, editing and plan limits above are
-          untouched. */}
-      {selected && supportsOrdering(business.business_type, plan.id) ? (
-        <RoomsQrSection location={selected} />
-      ) : null}
-
       <AddLocationDialog
         open={addOpen}
         scenario={scenario}
@@ -277,8 +253,8 @@ function ReviewLinksPanel({
   // encodes. The old `syehere.co/<slug>` text was display-only, so copying it
   // handed owners a link that did not work.
   const origin = useOrigin();
-  const publicPath = spotPath(location.slug, "reception");
-  const publicUrl = origin ? absoluteUrl(origin, publicPath) : publicPath;
+  const publicPath = `/r/${location.slug}`;
+  const publicUrl = origin ? `${origin}${publicPath}` : publicPath;
 
   function handleRegenerate() {
     const trimmed = linkValue.trim();
@@ -377,7 +353,7 @@ function ReviewLinksPanel({
         businessType={business.business_type}
         logoUrl={business.logo_url}
         theme={theme}
-        url={origin ? absoluteUrl(origin, publicPath) : ""}
+        url={origin ? `${origin}${publicPath}` : ""}
       />
 
       <div className="border-t border-black/10 pt-4">

@@ -1,33 +1,23 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import {
-  canConfirmCategory,
-  categoryTextMatches,
-} from "@/lib/category/confirm";
-import {
-  CATEGORY_CARDS,
-  CATEGORY_POPUP_COPY,
-  countdownLabel,
-  typeToConfirmLabel,
-} from "@/lib/category/copy";
+import { CATEGORY_CARDS, CATEGORY_POPUP_COPY } from "@/lib/category/copy";
 import { CATEGORY_LABELS, type BusinessCategory } from "@/lib/category/types";
 import { lockCategory, type CategoryLock } from "@/lib/mock/category-store";
 
 type CategoryWarningPopupProps = {
   category: BusinessCategory;
-  /** Closes the popup and clears the typed text (the ONLY way out). */
+  /** Closes the popup and clears the selection (the ONLY way out). */
   onClosed: () => void;
   onLocked: (lock: CategoryLock) => void;
 };
 
 /**
- * The full-screen warning popup for the category gate.
+ * Confirmation for the category gate.
  *
- * Covers the whole screen, traps focus, locks body scroll, ignores Esc and
- * outside clicks, blocks paste/drop, and enables the confirm button only when
- * the typed text matches AND 3 seconds have passed. The click handler checks
- * both again, writes the lock immediately, and only then lets the flow move on.
+ * Choosing a category is one click; this dialog only asks the owner to confirm
+ * because the category cannot be changed later. There is no typing, paste
+ * blocking or countdown.
  */
 export function CategoryWarningPopup({
   category,
@@ -36,28 +26,7 @@ export function CategoryWarningPopup({
 }: CategoryWarningPopupProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
-  const openedAt = useRef(new Date());
-  const [typed, setTyped] = useState("");
-  const [now, setNow] = useState(() => new Date());
   const [error, setError] = useState<string>();
-  const [announcement, setAnnouncement] = useState("");
-
-  const elapsed = now.getTime() - openedAt.current.getTime();
-  const ready = elapsed >= 3000;
-  const remaining = Math.max(0, Math.ceil((3000 - elapsed) / 1000));
-  const matches = categoryTextMatches(category, typed);
-  const card = CATEGORY_CARDS[category];
-
-  // Countdown ticker.
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 100);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  // Announce readiness once, politely.
-  useEffect(() => {
-    if (ready) setAnnouncement(CATEGORY_POPUP_COPY.readyAnnouncement);
-  }, [ready]);
 
   // Focus trap, body scroll lock and focus restoration.
   useEffect(() => {
@@ -80,7 +49,7 @@ export function CategoryWarningPopup({
       if (!panel) return;
       const focusable = Array.from(
         panel.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+          'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
         ),
       );
       if (focusable.length === 0) {
@@ -109,23 +78,10 @@ export function CategoryWarningPopup({
   }, []);
 
   function confirm() {
-    const result = canConfirmCategory({
-      category,
-      typed,
-      openedAt: openedAt.current,
-      now: new Date(),
-    });
-    if (!result.ok) {
-      setError(
-        result.code === "too_soon"
-          ? "Wait for the countdown to finish."
-          : "Type the category name exactly as shown.",
-      );
-      return;
-    }
+    // The lock still records the category's display name for the audit trail.
     const lock = lockCategory({
       category,
-      typedText: typed,
+      typedText: CATEGORY_LABELS[category],
       confirmedAt: new Date(),
     });
     if (!lock) {
@@ -178,84 +134,17 @@ export function CategoryWarningPopup({
         <p className="mt-xl font-display text-[26px] font-medium">
           {CATEGORY_LABELS[category]}
         </p>
-
-        <div className="mt-lg grid gap-lg sm:grid-cols-2">
-          <section aria-labelledby="category-popup-gets">
-            <h3 id="category-popup-gets" className="text-[13px] font-medium">
-              You will get
-            </h3>
-            <ul className="mt-sm grid gap-xs text-[13px] leading-relaxed text-ink-muted">
-              {card.gets.map((item) => (
-                <li key={item} className="flex gap-xs">
-                  <span aria-hidden="true" className="text-brand-green">✓</span>
-                  {item}
-                </li>
-              ))}
-            </ul>
-          </section>
-          <section aria-labelledby="category-popup-not-gets">
-            <h3 id="category-popup-not-gets" className="text-[13px] font-medium">
-              You will NOT get
-            </h3>
-            <ul className="mt-sm grid gap-xs text-[13px] leading-relaxed text-ink-muted">
-              {card.doesNotGet.map((item) => (
-                <li key={item} className="flex gap-xs">
-                  <span aria-hidden="true" className="text-red-700">×</span>
-                  {item}
-                </li>
-              ))}
-            </ul>
-          </section>
-        </div>
-
-        <div className="mt-xl">
-          <label htmlFor="category-confirm-text" className="block text-[13px] font-medium">
-            {typeToConfirmLabel(category)}
-          </label>
-          <div className="relative mt-sm">
-            <input
-              id="category-confirm-text"
-              name="category_confirm_text"
-              type="text"
-              value={typed}
-              onChange={(event) => {
-                setTyped(event.target.value);
-                setError(undefined);
-              }}
-              onPaste={(event) => event.preventDefault()}
-              onDrop={(event) => event.preventDefault()}
-              autoComplete="off"
-              autoCapitalize="off"
-              spellCheck={false}
-              aria-invalid={error ? true : undefined}
-              aria-describedby={error ? "category-confirm-error" : undefined}
-              className={`h-12 w-full rounded-control border px-md pr-12 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-brand-blue ${
-                error ? "border-red-700" : "border-black/20"
-              }`}
-              placeholder={CATEGORY_LABELS[category]}
-            />
-            {matches ? (
-              <span
-                aria-hidden="true"
-                className="absolute right-md top-1/2 -translate-y-1/2 text-brand-green"
-              >
-                ✓
-              </span>
-            ) : null}
-          </div>
-          <p className="mt-xs text-[11px] text-ink-muted">
-            Paste is blocked here on purpose. Type it yourself.
-          </p>
-          {error ? (
-            <p id="category-confirm-error" className="mt-xs text-[12px] text-red-700">
-              {error}
-            </p>
-          ) : null}
-        </div>
-
-        <p aria-live="polite" className="sr-only">
-          {announcement}
+        <p className="mt-sm text-[13px] leading-relaxed text-ink-muted">
+          {CATEGORY_CARDS[category].line}
         </p>
+        <p className="mt-md text-[13px] leading-relaxed text-ink-muted">
+          You can change the business type inside this category later, but not
+          the category itself.
+        </p>
+
+        {error ? (
+          <p className="mt-md text-[12px] text-red-700">{error}</p>
+        ) : null}
 
         <div className="mt-xl grid gap-sm sm:grid-cols-2">
           <button
@@ -268,10 +157,9 @@ export function CategoryWarningPopup({
           <button
             type="button"
             onClick={confirm}
-            disabled={!ready || !matches}
-            className="h-12 rounded-control bg-brand-blue px-lg text-[14px] font-medium text-white transition-colors hover:bg-brand-navy disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue focus-visible:ring-offset-2"
+            className="h-12 rounded-control bg-brand-blue px-lg text-[14px] font-medium text-white transition-colors hover:bg-brand-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue focus-visible:ring-offset-2"
           >
-            {ready ? CATEGORY_POPUP_COPY.confirm : countdownLabel(remaining)}
+            {CATEGORY_POPUP_COPY.confirm}
           </button>
         </div>
       </div>

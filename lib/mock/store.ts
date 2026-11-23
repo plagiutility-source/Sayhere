@@ -51,7 +51,6 @@ import {
   mockReviewPages,
   type MenuConfig,
   type PageConfig,
-  type PageConfigContent,
   type SocialKey,
   type SocialLinks,
   type WeekHours,
@@ -61,7 +60,6 @@ import {
   resetMockLocations,
 } from "@/lib/mock/locations";
 import {
-  emptyRoomsPageDraft,
   isValidHttpsUrl,
   isValidMenuImage,
   isValidMenuItemId,
@@ -73,7 +71,6 @@ import {
   MAX_MENU_CATEGORIES,
   MAX_PAYEE_NAME_LENGTH,
   MAX_UPI_ID_LENGTH,
-  sanitizeRoomsPageDraft,
 } from "@/lib/validation/page-config";
 import {
   MAX_BUSINESS_NAME_LENGTH,
@@ -645,8 +642,6 @@ const SOCIAL_KEYS: SocialKey[] = [
 export type StoredPageData = {
   page_config: PageConfig | null;
   social_links: SocialLinks | null;
-  /** Social icons for the independent Tables/Rooms page. */
-  rooms_social_links?: SocialLinks | null;
 };
 
 type PageRecord = Record<string, StoredPageData>;
@@ -797,27 +792,6 @@ export function sanitizePageConfig(raw: unknown): PageConfig | null {
     return isValidPhone(trimmed) ? trimmed : "";
   };
 
-  /*
-   * The Tables/Rooms page is a complete, independent page. Sanitize it with
-   * the same rules as the reception page, then drop the nested keys so the
-   * shape stays one level deep.
-   */
-  const roomsRaw = raw.rooms_config;
-  let roomsConfig: PageConfigContent | undefined;
-  if (isRecord(roomsRaw)) {
-    const nested = sanitizePageConfig({
-      ...roomsRaw,
-      rooms_config: undefined,
-      rooms_page: undefined,
-    });
-    if (nested) {
-      const content: PageConfig = { ...nested };
-      delete content.rooms_config;
-      delete content.rooms_page;
-      roomsConfig = content;
-    }
-  }
-
   return {
     announcement: {
       on: announcement.on === true,
@@ -864,11 +838,6 @@ export function sanitizePageConfig(raw: unknown): PageConfig | null {
     ...(isRecord(raw.loyalty)
       ? { loyalty: { on: raw.loyalty.on === true } }
       : {}),
-    ...(roomsConfig ? { rooms_config: roomsConfig } : {}),
-    rooms_page: sanitizeRoomsPageDraft(
-      raw.rooms_page,
-      base.rooms_page ?? emptyRoomsPageDraft(),
-    ),
   };
 }
 
@@ -977,7 +946,6 @@ function readPageRecord(): PageRecord {
       record[slug] = {
         page_config: sanitizePageConfig(value.page_config),
         social_links: sanitizeSocialLinks(value.social_links),
-        rooms_social_links: sanitizeSocialLinks(value.rooms_social_links),
       };
     }
     return record;
@@ -1025,7 +993,6 @@ export function saveStoredPageData(
   patch: {
     page_config?: PageConfig | null;
     social_links?: SocialLinks | null;
-    rooms_social_links?: SocialLinks | null;
   },
 ): { ok: boolean; data: StoredPageData | null } {
   if (!SLUG_PATTERN.test(slug)) return { ok: false, data: null };
@@ -1040,10 +1007,6 @@ export function saveStoredPageData(
       patch.social_links !== undefined
         ? sanitizeSocialLinks(patch.social_links)
         : existing.social_links,
-    rooms_social_links:
-      patch.rooms_social_links !== undefined
-        ? sanitizeSocialLinks(patch.rooms_social_links)
-        : existing.rooms_social_links ?? null,
   };
   record[slug] = next;
   const ok = writePageRecord(record);

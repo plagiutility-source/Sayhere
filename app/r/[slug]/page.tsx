@@ -86,9 +86,8 @@ export default async function ReviewRoute({
     ? businessOwnsSlug(savedBusiness, slug)
     : false;
   // A static demo page exists for the demo slugs and for the slug every type is
-  // issued, but not for a SECOND location (Enterprise adds one). Those slugs
-  // still belong to the saved business, so their QR gets a page built from it
-  // instead of a 404.
+  // issued, but not for a location added after sign-up. Those slugs still belong
+  // to the saved business, so their QR gets a page built from it instead of a 404.
   const page =
     getMockReviewPage(slug) ??
     (savedBusiness && ownsSlug ? pageFromProfile(savedBusiness, slug) : null);
@@ -166,8 +165,8 @@ export default async function ReviewRoute({
 
 /**
  * A public page for a slug that belongs to the saved business but has no static
- * demo page (a second location added after sign-up). Content is the default
- * page; the owner's saved page config is applied on mount, as everywhere else.
+ * demo page (a location added after sign-up). Content is the default page; the
+ * owner's saved page config is applied on mount, as everywhere else.
  */
 function pageFromProfile(
   business: BusinessProfile,

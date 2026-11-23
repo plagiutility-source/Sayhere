@@ -3,7 +3,7 @@
 /**
  * QR rendering, ported from the demo's `qrSvg` (`app.js` around line 2006).
  *
- * `lib/rooms/vendor/qrcode.js` is the demo's `assets/qrcode.js`, vendored with
+ * `lib/vendor/qrcode.js` is the demo's `assets/qrcode.js`, vendored with
  * its licence header intact. Two edits so it can be imported as a module: the
  * final `export default qrcode` line, and the removal of the UMD wrapper (Next
  * treats the file as ESM and its `module.exports` branch throws at runtime).

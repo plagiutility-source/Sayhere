@@ -286,7 +286,7 @@ export function ButtonsSection({
   /** Plan AI dish photo allowance; from lib/mock/plans.ts. */
   aiAllowance: AiImageAllowance;
   planName: string;
-  /** The plan includes loyalty (Pro+); Starter hides the row entirely. */
+  /** The plan includes loyalty; plans without it hide the row entirely. */
   loyaltyIncluded: boolean;
   loyaltyOn: boolean;
   onToggleLoyalty: (next: boolean) => void;

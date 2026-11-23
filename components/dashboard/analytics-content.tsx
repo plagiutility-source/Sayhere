@@ -12,9 +12,7 @@ import {
 import { getDashboardMock, MOCK_NOW } from "@/lib/mock/dashboard";
 import type { DemoScenario } from "@/lib/mock/demo";
 import { useMockBusiness } from "@/lib/use-business";
-import { AnalyticsCrmSection } from "./crm-cards";
 import { ShareQrPlaceholder } from "./empty-state";
-import { AnalyticsOrderingSection } from "./ordering-cards";
 import { ActivityChart } from "./activity-chart";
 import { SectionError } from "./section-error";
 import { CardSkeleton, StatCardSkeleton } from "./skeletons";
@@ -133,12 +131,6 @@ export function AnalyticsContent({ demo }: { demo: DemoScenario }) {
           )}
         </>
       )}
-
-      {/* Merge M9: table/room ordering analytics, below the review content. */}
-      <AnalyticsOrderingSection planId={mock.plan.id} />
-
-      {/* CRM analytics (salon/gym/retail/other on Starter+). */}
-      <AnalyticsCrmSection planId={mock.plan.id} />
     </div>
   );
 }

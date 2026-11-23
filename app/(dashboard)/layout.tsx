@@ -1,6 +1,5 @@
 import { BusinessProvider } from "@/lib/business-provider";
 import { DashboardShell } from "@/components/dashboard/shell";
-import { DashboardLive } from "@/components/rooms/owner/DashboardLive";
 import { getServerBusiness } from "@/lib/mock/server-business";
 
 /**
@@ -19,13 +18,9 @@ export default async function DashboardLayout({
   // The saved profile is read from its cookie mirror so the server HTML already
   // carries the owner's business name/type instead of the static café demo.
   const initialBusiness = await getServerBusiness();
-  // Table/room ordering types get the live layer (alerts, polling, title,
-  // sound); every other type renders exactly as before.
   return (
     <BusinessProvider initial={initialBusiness}>
-      <DashboardLive>
-        <DashboardShell>{children}</DashboardShell>
-      </DashboardLive>
+      <DashboardShell>{children}</DashboardShell>
     </BusinessProvider>
   );
 }

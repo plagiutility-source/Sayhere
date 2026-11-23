@@ -61,19 +61,19 @@ function UpgradePrompt({ scenario }: { scenario: DemoScenario }) {
   return (
     <div>
       <p className="text-[13px] text-ink">
-        {"Google review auto-reply is available on the Growth and Enterprise plans. Please upgrade your plan."}
+        {"Google review auto-reply is not included on your plan."}
       </p>
       <Link
         href={`/billing?demo=${scenario}`}
         className={`mt-4 ${primaryButtonClass}`}
       >
-        Upgrade plan
+        View plans
       </Link>
     </div>
   );
 }
 
-/** PRD.md 5.4.3: Free, Growth and Enterprise see this instead of a form. */
+/** PRD.md 5.4.3: Free sees this instead of a form. */
 function ContactSupportPrompt({ scenario }: { scenario: DemoScenario }) {
   return (
     <div>
@@ -436,8 +436,8 @@ export function AutoReplyRequestScreen({
 
       <div className="mt-5 rounded-card border border-black/10 bg-white p-5 shadow-soft">
         {!plan.google_auto_reply ? (
-          // PRD.md 5.4.3: Starter and Pro users opening this URL directly see
-          // the upgrade message, never the form (the server returns 403 in Stage 3).
+          // PRD.md 5.4.3: a plan without auto-reply sees the plan message,
+          // never the form (the server returns 403 in Stage 3).
           <UpgradePrompt scenario={scenario} />
         ) : confirmed ? (
           <RequestConfirmation scenario={scenario} />

@@ -110,9 +110,9 @@ function payment(
   };
 }
 
-/** Past payments for the invoice table; Free/Enterprise have none yet. */
+/** Past payments for the invoice table; Free has none yet. */
 function paymentsFor(planId: PlanId, scenario: DemoScenario): MockPaymentAttempt[] {
-  if (planId === "free" || planId === "enterprise") return [];
+  if (planId === "free") return [];
   const rows = [
     payment(`pay_${planId}_sep`, planId, "paid", "2026-09-01T06:00:00.000Z", "2026-09-01T06:02:00.000Z"),
     payment(`pay_${planId}_oct`, planId, "paid", "2026-10-01T06:00:00.000Z", "2026-10-01T06:02:00.000Z"),

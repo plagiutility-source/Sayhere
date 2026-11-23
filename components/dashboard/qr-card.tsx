@@ -17,7 +17,7 @@
  */
 
 import { BusinessLogo } from "@/components/business-logo";
-import { QrArt } from "@/components/rooms/shared/QrArt";
+import { QrArt } from "./qr-art";
 import type { BusinessType } from "@/lib/brand/tokens";
 import { displayableLogo } from "@/lib/mock/store";
 

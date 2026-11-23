@@ -6,9 +6,7 @@
     "dev": "next dev -H 0.0.0.0 -p ${PORT:-3000}",
     "build": "next build",
     "start": "next start -H 0.0.0.0 -p ${PORT:-3000}",
-    "typecheck": "tsc -b --noEmit",
-    "rooms-check": "tsx scripts/rooms-rules-check.ts",
-    "crm-check": "tsx scripts/crm-rules-check.ts"
+    "typecheck": "tsc -b --noEmit"
   },
   "dependencies": {
     "next": "16.4.5",

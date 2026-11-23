@@ -24,10 +24,8 @@ import {
   useState,
 } from "react";
 import { Logo } from "@/components/logo";
-import { LiveTopbarActions } from "@/components/rooms/owner/LiveTopbar";
 import type { BusinessType } from "@/lib/brand/tokens";
 import { getDashboardMock } from "@/lib/mock/dashboard";
-import { supportsOrdering } from "@/lib/plan-features";
 import type { PlanId } from "@/lib/mock/plans";
 import { displayableLogo } from "@/lib/mock/store";
 import { resolveDemoScenario, withDemo } from "@/lib/mock/demo";
@@ -84,7 +82,7 @@ function NavList({
               )
               .map((item) => {
               const active = isActivePath(pathname, item.href);
-              const label = item.labelByType?.[businessType] ?? item.label;
+              const label = item.label;
               const IconCmp = item.icon;
               return (
                 <li key={item.href}>
@@ -327,24 +325,18 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="ml-auto flex shrink-0 items-center gap-2">
-            {supportsOrdering(business.business_type, mock.plan.id) ? (
-              // Table/room ordering types get the live requests bell and the
-              // order-bell sound toggle (mounted inside DashboardLive).
-              <LiveTopbarActions />
-            ) : (
-              <button
-                type="button"
-                aria-label="Notifications"
-                title="Notifications (coming later)"
-                className="relative flex h-10 w-10 items-center justify-center rounded-control text-ink hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
-              >
-                <BellIcon size={18} />
-                <span
-                  aria-hidden="true"
-                  className="absolute right-2 top-2 h-2 w-2 rounded-full bg-brand-yellow"
-                />
-              </button>
-            )}
+            <button
+              type="button"
+              aria-label="Notifications"
+              title="Notifications (coming later)"
+              className="relative flex h-10 w-10 items-center justify-center rounded-control text-ink hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
+            >
+              <BellIcon size={18} />
+              <span
+                aria-hidden="true"
+                className="absolute right-2 top-2 h-2 w-2 rounded-full bg-brand-yellow"
+              />
+            </button>
 
             <div className="flex min-w-0 items-center gap-2">
               {logoUrl ? (

@@ -85,13 +85,11 @@ export function nextMockSlug(
 }
 
 /**
- * The untouched locations for one business: the primary location always exists,
- * and the `enterprise` scenario adds a second one (its own slug and QR, rule 9).
+ * The untouched locations for one business: the primary location always exists.
  * `demoNumbers` keeps the static café demo's original sample counters.
  */
 function baseLocations(
   owner: LocationOwner,
-  scenario: DemoScenario,
   demoNumbers: boolean,
 ): MockLocation[] {
   const primary: MockLocation = {
@@ -104,23 +102,7 @@ function baseLocations(
     created_at: "2026-09-12T09:00:00.000Z",
     scans_used: demoNumbers ? 955 : 0,
   };
-  if (scenario !== "enterprise") return [primary];
-  const siblingSlug = nextMockSlug([owner.slug], owner.slug);
-  return [
-    primary,
-    {
-      id: `loc_${siblingSlug}`,
-      business_id: BUSINESS_ID,
-      slug: siblingSlug,
-      location_name: `${owner.name} — Lower Parel`,
-      google_review_url: demoNumbers
-        ? "https://g.page/r/mock-lower-parel/review"
-        : null,
-      is_active: 1,
-      created_at: "2026-09-28T09:00:00.000Z",
-      scans_used: demoNumbers ? 312 : 0,
-    },
-  ];
+  return [primary];
 }
 
 /** Locations added in this session (mock only; Stage 4 inserts real rows). */
@@ -141,7 +123,7 @@ export function locationsForBusiness(
 ): MockLocation[] {
   const overrides = linkOverrides.get(scenario);
   const extra = addedLocations.get(scenario) ?? [];
-  return [...baseLocations(owner, scenario, demoNumbers), ...extra].map(
+  return [...baseLocations(owner, demoNumbers), ...extra].map(
     (location) => {
       const override = overrides?.[location.id];
       return override ? { ...location, google_review_url: override } : location;
@@ -205,10 +187,8 @@ export function businessOwnsSlug(
   owner: LocationOwner,
   slug: string,
 ): boolean {
-  return ["enterprise", "normal"].some((scenario) =>
-    locationsForBusiness(owner, scenario as DemoScenario, false).some(
-      (location) => location.slug === slug,
-    ),
+  return locationsForBusiness(owner, "normal", false).some(
+    (location) => location.slug === slug,
   );
 }
 

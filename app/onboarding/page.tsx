@@ -26,19 +26,7 @@ import {
   type BusinessCategory,
   type CategoryBusinessType,
 } from "@/lib/category/types";
-import {
-  validateAddressLine,
-  validateBusinessName,
-  validateCity,
-  validateDeclaredUnits,
-  validateFssai,
-  validateGstin,
-  validateLicence,
-  validateOnboarding,
-  validatePhone,
-  validatePincode,
-  type FieldCheck,
-} from "@/lib/category/proof";
+import { validateBusinessName } from "@/lib/category/proof";
 // MOCK ONLY, removed in Stage 4: the lock, the profile and the slug live in
 // localStorage instead of an API.
 import {
@@ -62,8 +50,7 @@ import {
 const STEPS = [
   { id: 1, label: "Category" },
   { id: 2, label: "Business details" },
-  { id: 3, label: "Logo & theme" },
-  { id: 4, label: "Google review link" },
+  { id: 3, label: "Google review link" },
 ] as const;
 
 type LogoMode = "default" | "upload";
@@ -72,16 +59,6 @@ const EMPTY_DETAILS: BusinessDetailsValues = {
   name: "",
   businessType: "",
   tagline: "",
-  addressLine: "",
-  city: "",
-  pincode: "",
-  phone: "",
-  fssai: "",
-  declaredTables: "",
-  declaredRooms: "",
-  registrationType: "",
-  registrationNumber: "",
-  gstin: "",
   companyWebsite: "",
 };
 
@@ -150,14 +127,6 @@ export default function OnboardingPage() {
     }));
   }
 
-  function collect(
-    errors: Record<string, string>,
-    key: string,
-    result: FieldCheck,
-  ) {
-    if (!result.ok) errors[key] = result.message;
-  }
-
   function validateDetails(): boolean {
     if (!category) return false;
     const errors: Record<string, string> = {};
@@ -165,7 +134,8 @@ export default function OnboardingPage() {
     if (details.companyWebsite.trim()) {
       errors.form = "Something went wrong. Try again.";
     }
-    collect(errors, "business_name", validateBusinessName(details.name));
+    const nameCheck = validateBusinessName(details.name);
+    if (!nameCheck.ok) errors.business_name = nameCheck.message;
     if (
       !details.businessType ||
       !(TYPES_BY_CATEGORY[category] as readonly string[]).includes(
@@ -174,35 +144,6 @@ export default function OnboardingPage() {
     ) {
       errors.business_type = "Choose a business type from your category.";
     }
-    collect(errors, "address_line", validateAddressLine(details.addressLine));
-    collect(errors, "city", validateCity(details.city));
-    collect(errors, "pincode", validatePincode(details.pincode));
-    collect(errors, "phone", validatePhone(details.phone));
-
-    if (category === "food") {
-      collect(errors, "fssai", validateFssai(details.fssai));
-      collect(
-        errors,
-        "declared_tables",
-        validateDeclaredUnits("tables", details.declaredTables),
-      );
-    } else if (category === "hotel") {
-      collect(
-        errors,
-        "declared_rooms",
-        validateDeclaredUnits("rooms", details.declaredRooms),
-      );
-      if (!details.registrationType) {
-        errors.registration = "Add your GSTIN or a local trade or tourism licence number.";
-      } else if (details.registrationType === "gstin") {
-        collect(errors, "registration", validateGstin(details.registrationNumber));
-      } else {
-        collect(errors, "registration", validateLicence(details.registrationNumber));
-      }
-    } else if (details.gstin.trim()) {
-      collect(errors, "gstin", validateGstin(details.gstin));
-    }
-
     setDetailsErrors(errors);
     return Object.keys(errors).length === 0;
   }
@@ -260,66 +201,17 @@ export default function OnboardingPage() {
     setStep((current) => Math.max(1, current - 1));
   }
 
-  /** The proof JSON saved with the profile (format-checked, never "verified"). */
-  function proofJson(): string {
-    return JSON.stringify({
-      address: details.addressLine.trim(),
-      city: details.city.trim(),
-      pincode: details.pincode.trim(),
-      phone: details.phone.trim(),
-      registration_type:
-        category === "food"
-          ? "fssai"
-          : category === "hotel"
-            ? details.registrationType || null
-            : details.gstin.trim()
-              ? "gstin"
-              : null,
-      registration_number:
-        category === "food"
-          ? details.fssai.trim()
-          : category === "hotel"
-            ? details.registrationNumber.trim()
-            : details.gstin.trim(),
-      declared_units:
-        category === "food"
-          ? Number(details.declaredTables)
-          : category === "hotel"
-            ? Number(details.declaredRooms)
-            : null,
-    });
-  }
-
   async function handleFinish() {
     if (!categoryLock) {
       setCategoryError("Choose and lock your category first.");
       setStep(1);
       return;
     }
-    // Run every gate again at finish, never only on the step buttons.
-    const finalCheck = validateOnboarding({
-      category: categoryLock.category,
-      business_name: details.name,
-      business_type: details.businessType,
-      address_line: details.addressLine,
-      city: details.city,
-      pincode: details.pincode,
-      phone: details.phone,
-      google_review_url: reviewUrl,
-      fssai: details.fssai,
-      declared_tables: details.declaredTables,
-      declared_rooms: details.declaredRooms,
-      registration_type: details.registrationType,
-      registration_number: details.registrationNumber,
-      gstin: details.gstin,
-      company_website: details.companyWebsite,
-    });
-    if (!finalCheck.ok) {
-      const { google_review_url, ...detailErrors } = finalCheck.errors;
-      setDetailsErrors(detailErrors);
-      if (google_review_url) setReviewUrlError(google_review_url);
-      if (Object.keys(detailErrors).length > 0) setStep(2);
-      else setReviewUrlError(google_review_url);
+    // Run the gates again at finish, never only on the step buttons.
+    const detailsOk = validateDetails();
+    const reviewOk = validateReviewLink();
+    if (!detailsOk || !reviewOk) {
+      if (!detailsOk) setStep(2);
       return;
     }
 
@@ -343,7 +235,7 @@ export default function OnboardingPage() {
         business_category: categoryLock.category,
         category_confirm_text: categoryLock.typedText,
         category_confirmed_at: categoryLock.confirmedAt,
-        onboarding_proof: proofJson(),
+        onboarding_proof: null,
         verification_status: "pending",
       },
       { allowCategorySetup: true },
@@ -368,9 +260,11 @@ export default function OnboardingPage() {
       }
       setCategoryError(undefined);
     }
-    if (step === 2 && !validateDetails()) return;
-    if (step === 3 && !validateLogo()) return;
-    if (step === 4) {
+    if (step === 2) {
+      if (!validateDetails()) return;
+      if (!validateLogo()) return;
+    }
+    if (step === 3) {
       if (!validateReviewLink()) return;
       await handleFinish();
       return;
@@ -415,7 +309,8 @@ export default function OnboardingPage() {
               Set up your business
             </h1>
             <p className="mt-sm text-[14px] text-ink-muted">
-              Four quick steps. Your category is locked in step 1.
+              Three quick steps. Choose your category once; you can change the
+              business type later.
             </p>
 
             <StepIndicator current={step} />
@@ -446,23 +341,24 @@ export default function OnboardingPage() {
                   ) : null}
                 </div>
               ) : step === 2 && category ? (
-                <div className="grid gap-lg">
-                  <BusinessDetailsForm
-                    category={category}
-                    values={details}
-                    errors={detailsErrors}
-                    onChange={(patch) =>
-                      setDetails((current) => ({ ...current, ...patch }))
-                    }
-                  />
-                  {detailsErrors.form ? (
-                    <p className="text-[12px] text-red-700">
-                      {detailsErrors.form}
-                    </p>
-                  ) : null}
-                </div>
-              ) : step === 3 ? (
-                <div className="grid gap-2xl lg:grid-cols-[1fr_300px]">
+                <div className="grid gap-2xl">
+                  <div className="grid gap-lg">
+                    <BusinessDetailsForm
+                      category={category}
+                      values={details}
+                      errors={detailsErrors}
+                      onChange={(patch) =>
+                        setDetails((current) => ({ ...current, ...patch }))
+                      }
+                    />
+                    {detailsErrors.form ? (
+                      <p className="text-[12px] text-red-700">
+                        {detailsErrors.form}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div className="grid gap-2xl lg:grid-cols-[1fr_300px]">
                   <div>
                     <fieldset>
                       <legend className="text-[13px] font-medium">Logo</legend>
@@ -574,6 +470,7 @@ export default function OnboardingPage() {
                       />
                     </div>
                   </div>
+                </div>
                 </div>
               ) : (
                 <div className="grid gap-lg">
@@ -835,9 +732,22 @@ function CompletionScreen({
         <p className="mt-sm break-all text-[15px] font-medium">{shortLink}</p>
       </div>
 
-      <div className="mt-2xl flex justify-center">
-        <ButtonLink href="/dashboard" size="lg">
+      <div className="mt-2xl rounded-control border border-brand-blue/20 bg-brand-blue/5 p-lg text-left">
+        <p className="text-[13px] font-medium">
+          You are starting on the Free plan
+        </p>
+        <p className="mt-xs text-[12px] leading-relaxed text-ink-muted">
+          Free includes your review page and QR code. Upgrade to Starter for
+          more scans, menu items and AI dish photos whenever you are ready.
+        </p>
+      </div>
+
+      <div className="mt-lg flex flex-col justify-center gap-sm sm:flex-row">
+        <ButtonLink href="/dashboard?demo=free" size="lg">
           Go to dashboard
+        </ButtonLink>
+        <ButtonLink href="/billing?demo=free" size="lg" variant="secondary">
+          Compare plans
         </ButtonLink>
       </div>
     </div>

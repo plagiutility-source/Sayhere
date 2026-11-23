@@ -23,7 +23,7 @@ export const CATEGORY_CARDS: Record<BusinessCategory, CategoryCard> = {
     category: "food",
     label: CATEGORY_LABELS.food,
     line:
-      "Collect reviews and reward regulars. Google review QR, customer page and a loyalty card.",
+      "Cafés and restaurants. Collect reviews with your own customer page.",
     gets: [
       "Google review QR and customer page",
       "Feedback inbox",
@@ -35,7 +35,7 @@ export const CATEGORY_CARDS: Record<BusinessCategory, CategoryCard> = {
     category: "hotel",
     label: CATEGORY_LABELS.hotel,
     line:
-      "Collect reviews and reward returning guests. Google review QR, customer page and a loyalty card.",
+      "Hotels and stays. Collect reviews with your own customer page.",
     gets: [
       "Google review QR and customer page",
       "Feedback inbox",
@@ -47,7 +47,7 @@ export const CATEGORY_CARDS: Record<BusinessCategory, CategoryCard> = {
     category: "general",
     label: CATEGORY_LABELS.general,
     line:
-      "Salon, gym, shop or any other business. Collect reviews and reward loyal customers.",
+      "Salon, gym, shop or any other business. Collect reviews with your own customer page.",
     gets: [
       "Google review QR and customer page",
       "Feedback inbox",

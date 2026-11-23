@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useState, type CSSProperties } from "react";
 import { BusinessLogo } from "@/components/business-logo";
 import { getBrandTheme, type BrandTheme } from "@/lib/brand/theme";
 import type { MockBusiness, PageConfig } from "@/lib/mock/customer-page";
@@ -67,7 +67,7 @@ export type CustomerPageProps = {
   announcementText: string | null;
   openNow: boolean;
   /**
-   * Plan menu-item limit for this location (`null` = unlimited / Enterprise).
+   * Plan menu-item limit for this location (`null` = unlimited).
    * The Menu screen shows only the first N named items after a downgrade
    * (business-rules.md 11 rule 5).
    */
@@ -359,23 +359,13 @@ function stubTitle(screen: CustomerScreen): string {
 
 const noop = () => {};
 
-/**
- * The home screen of the customer page, shared by BOTH QR targets: the
- * reception page (`/r/[slug]`) and the table/room page (`/r/[slug]/[code]`).
- * One design, one set of controls (merge fix, step 1).
- *
- * The table page adds only what a table needs: `context` (the "ordering for
- * Table 1" strip and the open-bill cards) and `afterButtons` (Call waiter /
- * Bill / Wi-Fi tiles in the same tile style).
- */
+/** The home screen of the customer page (`/r/[slug]`). */
 export function CustomerHomeScreen({
   business,
   theme,
   announcementText,
   socials,
   buttons,
-  context,
-  afterButtons,
   onOpenMenu = noop,
   onOpenHours = noop,
   onOpenPay = noop,
@@ -389,10 +379,6 @@ export function CustomerHomeScreen({
   announcementText: string | null;
   socials: { key: ReturnType<typeof shownSocialIcons>[number]["key"]; url: string }[];
   buttons: CustomerButton[];
-  /** Table page only: content between the header and the review buttons. */
-  context?: ReactNode;
-  /** Table page only: extra tiles right under the page buttons. */
-  afterButtons?: ReactNode;
   onOpenMenu?: () => void;
   onOpenHours?: () => void;
   onOpenPay?: () => void;
@@ -439,8 +425,6 @@ export function CustomerHomeScreen({
         ) : null}
       </header>
 
-      {context}
-
       <section className="mt-2xl text-center">
         <h2 className="font-display text-[21px] font-medium leading-tight">
           How was your experience?
@@ -474,8 +458,6 @@ export function CustomerHomeScreen({
         onOpenPay={onOpenPay}
         onOpenLoyalty={onOpenLoyalty}
       />
-
-      {afterButtons}
 
       <SocialRow icons={socials} color={theme.primary} className="mt-2xl" />
     </>

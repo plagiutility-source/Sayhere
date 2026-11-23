@@ -6,11 +6,8 @@
  *
  * The review funnel is the core product: it is on every plan (Free and Starter
  * included) and for every business type. So this QR is NOT behind
- * `supportsOrdering` — that gate exists for the per-table/room QR codes, which
- * only café, restaurant and hotel get. Before this, `/locations` showed only a
- * "QR code: built in a later stage" placeholder to salon, gym, retail and other
- * businesses (and to every Starter business), so those owners had no code to
- * print.
+ * any other gate: the review funnel is the whole product, so every owner has a
+ * code to print.
  *
  * The QR encodes the ABSOLUTE url, and the origin is only known in the browser,
  * so it is read after mount. Server render and the first client render both
@@ -19,8 +16,7 @@
  */
 
 import { useEffect, useState } from "react";
-import { QrArt } from "@/components/rooms/shared/QrArt";
-import { absoluteUrl, spotPath } from "@/lib/rooms/links";
+import { QrArt } from "./qr-art";
 
 export function ReceptionQr({ slug }: { slug: string }) {
   const [origin, setOrigin] = useState("");
@@ -37,7 +33,7 @@ export function ReceptionQr({ slug }: { slug: string }) {
     );
   }
 
-  const url = absoluteUrl(origin, spotPath(slug, "reception"));
+  const url = `${origin}/r/${slug}`;
 
   return <QrArt url={url} />;
 }

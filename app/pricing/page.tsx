@@ -17,7 +17,7 @@ import { publicNavLinks, site } from "@/lib/mock/site";
 export const metadata: Metadata = {
   title: "Pricing — Syehere",
   description:
-    "Syehere plan prices in INR: Free, Starter, Pro, Growth and Enterprise, with locations, monthly scans, loyalty, table and room ordering, CRM and Google auto-reply availability.",
+    "Syehere plan prices in INR: Free and Starter, with locations, monthly scans, loyalty and Google auto-reply availability.",
 };
 
 /** Only self-serve plans go through checkout; the rest use contact wording. */
@@ -28,19 +28,11 @@ function ctaFor(plan: Plan): { label: string; href: string } {
   return { label: "Contact us", href: "/contact" };
 }
 
-/** Category feature wording: the category itself decides who gets it. */
-const ORDERING_FEATURES = "Café, restaurant & hotel";
-const CRM_FEATURES = "Salon, gym, retail & other";
-
 /** One line that says what the paid tier adds, beyond the review product. */
 function planSummary(plan: Plan): string | null {
   switch (plan.id) {
     case "starter":
-      return "The review product only: review funnel, customer page, feedback and analytics.";
-    case "pro":
-      return "Adds loyalty, plus table/room ordering for cafés and hotels, or the CRM for other businesses.";
-    case "growth":
-      return "Everything: loyalty, ordering, CRM and Google review auto-reply.";
+      return "Higher limits for your review funnel, customer page and analytics.";
     default:
       return null;
   }
@@ -71,14 +63,14 @@ export default function PricingPage() {
             <p className="mt-lg text-[16px] leading-relaxed text-ink-muted">
               Prices are in INR and match what our payment provider charges.
               Every plan includes the review funnel, the customer page and the
-              dashboard. Loyalty, ordering, CRM and Google review auto-reply are
-              included by plan.
+              dashboard. Both plans include loyalty and Google review
+              auto-reply.
             </p>
           </div>
         </Section>
 
         <Section width="wide">
-          <div className="grid gap-md sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-md sm:grid-cols-2">
             {planOrder.map((id) => {
               const plan = plans[id];
               const cta = ctaFor(plan);
@@ -112,18 +104,6 @@ export default function PricingPage() {
                       <dd>{included(plan.loyalty)}</dd>
                     </div>
                     <div className="flex justify-between gap-md">
-                      <dt className="text-ink-muted">Table &amp; room ordering</dt>
-                      <dd className="text-right">
-                        {plan.table_ordering ? ORDERING_FEATURES : "No"}
-                      </dd>
-                    </div>
-                    <div className="flex justify-between gap-md">
-                      <dt className="text-ink-muted">CRM</dt>
-                      <dd className="text-right">
-                        {plan.crm ? CRM_FEATURES : "No"}
-                      </dd>
-                    </div>
-                    <div className="flex justify-between gap-md">
                       <dt className="text-ink-muted">Google auto-reply</dt>
                       <dd>{plan.google_auto_reply ? "Yes" : "No"}</dd>
                     </div>
@@ -139,8 +119,8 @@ export default function PricingPage() {
 
                   {plan.id === "starter" ? (
                     <p className="mt-md text-[12px] leading-relaxed text-ink-muted">
-                      Starter is the review product only. Loyalty, ordering, CRM
-                      and auto-reply are not included.
+                      Starter includes loyalty and Google review auto-reply,
+                      with higher limits than Free.
                     </p>
                   ) : null}
 
@@ -157,18 +137,11 @@ export default function PricingPage() {
                     </p>
                   ) : null}
 
-                  {plan.id === "enterprise" ? (
-                    <p className="mt-md text-[12px] leading-relaxed text-ink-muted">
-                      Unlimited locations and scans, priced for your business.
-                      Contact us and our team will arrange it with you.
-                    </p>
-                  ) : null}
-
                   <div className="mt-xl">
                     <ButtonLink
                       href={cta.href}
                       size="md"
-                      variant={plan.id === "pro" ? "primary" : "secondary"}
+                      variant={plan.id === "starter" ? "primary" : "secondary"}
                       className="w-full"
                     >
                       {cta.label}
@@ -179,13 +152,6 @@ export default function PricingPage() {
             })}
           </div>
 
-          <p className="mt-lg text-[13px] leading-relaxed text-ink-muted">
-            <strong className="text-ink">Category features:</strong> table and
-            room ordering is for cafés, restaurants and hotels; the CRM is for
-            salons, gyms, retail and other businesses. Pro includes loyalty plus
-            the one that fits your category; Growth and Enterprise include both,
-            plus Google review auto-reply.
-          </p>
           <p className="mt-sm text-[12px] leading-relaxed text-ink-muted">
             Free keeps its current feature set until its pricing is confirmed
             separately.
@@ -205,15 +171,7 @@ export default function PricingPage() {
               added where legally required once international billing is live.
             </p>
             <p>
-              Free is free forever and does not need a payment. Enterprise is
-              arranged with our team, so both show{" "}
-              <Link
-                href="/contact"
-                className="text-ink underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
-              >
-                Contact us
-              </Link>{" "}
-              rather than a checkout.
+              Free is free forever and does not need a payment.
             </p>
             <p>
               By subscribing you agree to our{" "}

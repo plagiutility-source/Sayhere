@@ -10,8 +10,7 @@
  *   error                       — analytics fail; each card/section offers inline Retry
  *   limit                       — scans used = plan limit (paused + banner + upgrade)
  *   long-name                   — very long business name + email (overflow/truncation)
- *   free | starter | pro | growth — the same café on that plan (1 location, that plan's limits)
- *   enterprise                  — Enterprise: unlimited limits and 2 locations
+ *   free | starter             — the same café on that plan (1 location, that plan's limits)
  *   over-limit                  — menu items above the plan limit after a downgrade (T4)
  *   cancel-pending              — cancellation requested, waiting for support (business-rules 5.1)
  *   cancel-finalized            — cancellation finalized: the plan ends on the cycle date
@@ -33,9 +32,6 @@ export const demoScenarios = [
   "long-name",
   "free",
   "starter",
-  "pro",
-  "growth",
-  "enterprise",
   "over-limit",
   "cancel-pending",
   "cancel-finalized",
@@ -52,7 +48,7 @@ export type DemoScenario = (typeof demoScenarios)[number];
 
 /**
  * Keep the dev-only demo scenario when moving between dashboard screens, so
- * clicking Billing/CRM/Orders from `?demo=pro` does not fall back to `normal`.
+ * clicking Billing/Loyalty from `?demo=starter` does not fall back to `normal`.
  */
 export function withDemo(
   href: string,

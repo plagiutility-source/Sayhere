@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { Card } from "@/components/card";
 import { getBrandTheme } from "@/lib/brand/theme";
 import {
@@ -13,14 +13,12 @@ import {
   type ScanRange,
 } from "@/lib/dashboard/metrics";
 import { getDashboardMock, MOCK_NOW } from "@/lib/mock/dashboard";
-import type { DemoScenario } from "@/lib/mock/demo";
+import { withDemo, type DemoScenario } from "@/lib/mock/demo";
 import { useMockBusiness } from "@/lib/use-business";
 import { AutoReplyCard } from "./auto-reply";
-import { DashboardCrmSection } from "./crm-cards";
 import { ShareQrPlaceholder } from "./empty-state";
 import { DownloadIcon, PlusIcon } from "./icons";
 import { ManagerInbox } from "./manager-inbox";
-import { DashboardOrderingSection } from "./ordering-cards";
 import { PlanWidget } from "./plan-widget";
 import { ActivityChart } from "./activity-chart";
 import { SectionError } from "./section-error";
@@ -59,7 +57,7 @@ function DashboardHeader({ businessName }: { businessName: string }) {
           <button
             type="button"
             disabled
-            title="Extra locations are available on the Enterprise plan"
+            title="Your plan includes 1 location"
             className="inline-flex h-10 items-center gap-2 rounded-control bg-brand-blue px-3 text-[13px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
           >
             <PlusIcon size={16} />
@@ -68,16 +66,33 @@ function DashboardHeader({ businessName }: { businessName: string }) {
         </div>
         {/* Add location is disabled because every mock plan allows 1 location. */}
         <p className="text-[12px] text-ink-muted">
-          Extra locations are available on the Enterprise plan.{" "}
-          <Link
-            href="/contact"
-            className="font-medium text-brand-blue hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
-          >
-            Contact us
-          </Link>
+          Your plan includes 1 location.
         </p>
       </div>
     </header>
+  );
+}
+
+/** MOCK ONLY: new accounts start on Free; this points them at Starter. */
+function FreePlanBanner({ demo }: { demo: DemoScenario }) {
+  return (
+    <div className="flex flex-col gap-3 rounded-card border border-brand-blue/20 bg-brand-blue/5 px-xl py-lg sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <p className="text-[13px] font-medium text-ink">
+          You are on the Free plan
+        </p>
+        <p className="mt-xs text-[12px] leading-relaxed text-ink-muted">
+          Upgrade to Starter for more monthly scans, menu items and AI dish
+          photos.
+        </p>
+      </div>
+      <Link
+        href={withDemo("/billing", demo)}
+        className="inline-flex h-10 shrink-0 items-center justify-center rounded-control bg-brand-blue px-4 text-[13px] font-medium text-white hover:bg-brand-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue focus-visible:ring-offset-2"
+      >
+        Compare plans
+      </Link>
+    </div>
   );
 }
 
@@ -138,6 +153,10 @@ export function DashboardContent({ demo }: { demo: DemoScenario }) {
   return (
     <div className="flex flex-col gap-6">
       <DashboardHeader businessName={business.name} />
+
+      {!loading && mock.plan.id === "free" ? (
+        <FreePlanBanner demo={demo} />
+      ) : null}
 
       {loading ? (
         <LoadingSections />
@@ -238,12 +257,6 @@ export function DashboardContent({ demo }: { demo: DemoScenario }) {
           <AutoReplyCard scenario={demo} plan={mock.plan} />
         </>
       )}
-
-      {/* Merge M9: table/room ordering, below the review content. */}
-      <DashboardOrderingSection planId={mock.plan.id} />
-
-      {/* CRM (salon/gym/retail/other on Starter+), below ordering. */}
-      <DashboardCrmSection planId={mock.plan.id} />
     </div>
   );
 }

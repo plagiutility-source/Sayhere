@@ -52,7 +52,7 @@ export function LoyaltyContent({ demo }: { demo: DemoScenario }) {
     return (
       <PlanFeatureGate
         title="Loyalty is not included on your plan"
-        message={`Loyalty is included on Pro, Growth and Enterprise. You are on ${plan.name}. Upgrade to start a stamp card and reward regulars.`}
+        message={`Loyalty is not included on the ${plan.name} plan. View the plans to start a stamp card and reward regulars.`}
         demo={demo}
       />
     );

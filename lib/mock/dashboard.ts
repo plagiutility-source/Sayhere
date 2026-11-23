@@ -50,10 +50,10 @@ export type MockScanEvent = {
 export type MockPlanStatus = {
   plan: PlanId;
   scans_used: number;
-  /** `null` = unlimited (Enterprise). */
+  /** `null` = unlimited. */
   scan_limit: number | null;
   locations_used: number;
-  /** `null` = unlimited (Enterprise). */
+  /** `null` = unlimited. */
   location_limit: number | null;
   /** ISO date; the next moment `scans_used` resets to 0. */
   scan_reset_at: string;
@@ -283,8 +283,8 @@ function scansInLastDays(days: number): number {
  * Plan per scenario: the plan scenarios pick their own plan; every other
  * scenario keeps the mock café on Starter. `over-limit` is Starter *after a
  * downgrade* — a page with more menu items than the Starter limit (T4). The
- * `auto-reply-*` scenarios run on Growth so the plan includes auto-reply (T7);
- * Pro deliberately does not (2026-11-09 pricing restructure).
+ * `auto-reply-*` scenarios run on Free, the remaining plan that includes
+ * auto-reply (T7).
  */
 export function planForScenario(scenario: DemoScenario): PlanId {
   // A mock upgrade on /billing (lib/mock/billing.ts) wins over the scenario's
@@ -294,18 +294,12 @@ export function planForScenario(scenario: DemoScenario): PlanId {
   switch (scenario) {
     case "free":
       return "free";
-    case "pro":
-      return "pro";
-    case "growth":
-      return "growth";
-    case "enterprise":
-      return "enterprise";
     case "auto-reply-pending":
     case "auto-reply-contacted":
     case "auto-reply-on":
     case "auto-reply-paused":
     case "auto-reply-closed":
-      return "growth";
+      return "free";
     default:
       return "starter";
   }
@@ -335,8 +329,7 @@ function buildStatus(
     plan: plan.id,
     scans_used: scansUsed,
     scan_limit: scanLimit,
-    // The Enterprise scenario has a second location (lib/mock/locations.ts).
-    locations_used: scenario === "enterprise" ? 2 : 1,
+    locations_used: 1,
     location_limit: plan.locations,
     scan_reset_at: "2026-11-01",
   };

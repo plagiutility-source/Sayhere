@@ -14,15 +14,6 @@ import {
 } from "@/lib/mock/plans";
 import { site } from "@/lib/mock/site";
 
-/** One summary line for the category features on the home pricing cards. */
-function categoryFeaturesLabel(plan: Plan): string {
-  if (!plan.loyalty && !plan.table_ordering && !plan.crm) return "None";
-  if (plan.crm && plan.table_ordering) {
-    return plan.google_auto_reply ? "All features" : "Loyalty + ordering or CRM";
-  }
-  return "Loyalty + ordering";
-}
-
 const navLinks = [
   { label: "How it works", href: "#how-it-works" },
   { label: "Pricing", href: "#pricing" },
@@ -63,7 +54,7 @@ const features = [
   },
   {
     title: "Google review auto-reply",
-    body: "New reviews get a reply drafted and posted for you, 24 to 48 hours after they arrive. Included on Free, Growth and Enterprise.",
+    body: "New reviews get a reply drafted and posted for you, 24 to 48 hours after they arrive. Included on every plan.",
   },
   {
     title: "Your own customer page",
@@ -82,9 +73,6 @@ const googleDataPoints = [
 ];
 
 function planCta(plan: Plan): { label: string; href: string } {
-  if (plan.id === "enterprise") {
-    return { label: "Contact us", href: `mailto:${site.supportEmail}` };
-  }
   if (plan.id === "free") {
     return { label: "Start free", href: "/signup" };
   }
@@ -209,9 +197,9 @@ export default function HomePage() {
         <Section
           id="pricing"
           title="Simple pricing"
-          subtitle="Every plan includes the review funnel, the customer page and the dashboard. Loyalty, ordering, CRM and Google auto-reply are included by plan."
+          subtitle="Every plan includes the review funnel, the customer page and the dashboard. Both plans include loyalty and Google auto-reply."
         >
-          <div className="grid gap-md sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-md sm:grid-cols-2">
             {planOrder.map((id) => {
               const plan = plans[id];
               const cta = planCta(plan);
@@ -234,8 +222,8 @@ export default function HomePage() {
                       <dd>{limitLabel(plan.monthly_scans)}</dd>
                     </div>
                     <div className="flex justify-between gap-md">
-                      <dt className="text-ink-muted">Loyalty &amp; category features</dt>
-                      <dd className="text-right">{categoryFeaturesLabel(plan)}</dd>
+                      <dt className="text-ink-muted">Loyalty</dt>
+                      <dd>{plan.loyalty ? "Yes" : "No"}</dd>
                     </div>
                     <div className="flex justify-between gap-md">
                       <dt className="text-ink-muted">Google auto-reply</dt>
@@ -246,7 +234,7 @@ export default function HomePage() {
                     <ButtonLink
                       href={cta.href}
                       size="md"
-                      variant={plan.id === "pro" ? "primary" : "secondary"}
+                      variant={plan.id === "starter" ? "primary" : "secondary"}
                       className="w-full"
                     >
                       {cta.label}
@@ -257,8 +245,8 @@ export default function HomePage() {
             })}
           </div>
           <p className="mt-lg text-[13px] text-ink-muted">
-            Prices are in INR and match what our payment provider charges. Only
-            the Enterprise plan has more than one location.
+            Prices are in INR and match what our payment provider charges.
+            Every plan includes one location.
           </p>
         </Section>
 

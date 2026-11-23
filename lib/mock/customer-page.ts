@@ -24,11 +24,7 @@ import { businessPresets, type BusinessType } from "@/lib/brand/tokens";
 import type { ColorSource } from "@/lib/brand/theme";
 import type { DemoScenario } from "@/lib/mock/demo";
 import type { PlanId } from "@/lib/mock/plans";
-import {
-  emptyRoomsPageDraft,
-  MENU_ITEM_ID_PATTERN,
-  type RoomsPageDraft,
-} from "@/lib/validation/page-config";
+import { MENU_ITEM_ID_PATTERN } from "@/lib/validation/page-config";
 
 export type SocialKey = "instagram" | "facebook" | "youtube" | "x" | "website";
 export type SocialLink = { on: boolean; url: string };
@@ -92,23 +88,11 @@ type PageConfigBase = {
   loyalty?: { on: boolean };
 };
 
-/** One complete page without the nested Tables/Rooms copy. */
+/** One complete page. */
 export type PageConfigContent = PageConfigBase;
 
-/**
- * The `page_config` JSON shape from PRD.md 5.5.13. The Tables/Rooms page is a
- * fully independent copy under `rooms_config`, so changing one page never
- * changes the other.
- */
-export type PageConfig = PageConfigBase & {
-  /** Tables/Rooms page content (independent from the reception page). */
-  rooms_config?: PageConfigContent;
-  /**
-   * Legacy trimmed table-page draft from merge M7. Kept so old saved data can
-   * seed `rooms_config`; no UI reads it any more.
-   */
-  rooms_page?: RoomsPageDraft;
-};
+/** The `page_config` JSON shape from PRD.md 5.5.13. */
+export type PageConfig = PageConfigBase;
 
 export type MockBusiness = {
   id: string;
@@ -121,7 +105,7 @@ export type MockBusiness = {
   color_source: ColorSource;
   google_review_url: string;
   social_links: SocialLinks;
-  /** `businesses.plan` (schema.sql): free, starter, pro, growth, enterprise. */
+  /** `businesses.plan` (schema.sql): free, starter. */
   plan: PlanId;
   /** MOCK ONLY — see the file header. */
   time_zone: string;
@@ -206,7 +190,7 @@ const spiceRoute = business("restaurant", {
   name: "Spice Route",
   tagline: businessPresets.restaurant.tagline,
   google_review_url: REVIEW_URL_RESTAURANT,
-  plan: "pro",
+  plan: "starter",
   social_links: {
     instagram: { on: true, url: "https://instagram.com/spiceroute" },
     facebook: { on: true, url: "https://facebook.com/spiceroute" },
@@ -522,9 +506,8 @@ const demoSalonConfig: PageConfig = {
 // saved profile overlays the owner's own business on top
 // (components/customer-page/customer-page.tsx).
 //
-// The three ordering types get a default menu so their table QRs work on a
-// fresh browser; salon, gym, retail and other stay null because they do not
-// get table ordering (lib/category/ordering.ts).
+// Café, restaurant and hotel demo pages get a sample menu so the Menu button
+// works on a fresh browser; salon, gym, retail and other stay null.
 // ---------------------------------------------------------------------------
 
 function typeDemoPage(
@@ -654,41 +637,6 @@ export function emptyPageConfig(): PageConfig {
     },
     menu: { categories: [] },
     loyalty: { on: true },
-    rooms_page: emptyRoomsPageDraft(),
-  };
-}
-
-/**
- * The `enterprise` scenario's second location has a small saved config so
- * "Copy from another location" (rules 11.10) has real content to copy.
- */
-function enterpriseCopyConfig(): PageConfig {
-  const base = emptyPageConfig();
-  return {
-    ...base,
-    thank_you: "Thanks for visiting our Lower Parel store!",
-    buttons: {
-      ...base.buttons,
-      menu: { on: true, title: "Our menu" },
-      hours: {
-        on: true,
-        phone: "+919800011122",
-        address: "Ground floor, Lower Parel, Mumbai",
-        week: standardWeek(),
-        note: "",
-      },
-    },
-    menu: {
-      categories: [
-        {
-          name: "Coffee",
-          items: [
-            { name: "Filter coffee", price: "Rs 120", details: "", tag: null, sold_out: false },
-            { name: "Iced latte", price: "Rs 190", details: "", tag: "New", sold_out: false },
-          ],
-        },
-      ],
-    },
   };
 }
 
@@ -755,11 +703,7 @@ export function getMockPageConfig(
   const key = configKey(scenario, locationId);
   if (configStore.has(key)) return configStore.get(key) ?? null;
   const initial =
-    scenario === "over-limit"
-      ? overLimitConfig()
-      : scenario === "enterprise" && locationId === "loc_cafe02"
-        ? enterpriseCopyConfig()
-        : staticPageConfigFor(locationId);
+    scenario === "over-limit" ? overLimitConfig() : staticPageConfigFor(locationId);
   configStore.set(key, initial);
   return initial;
 }
