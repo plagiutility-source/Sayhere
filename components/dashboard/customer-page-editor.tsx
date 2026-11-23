@@ -29,6 +29,7 @@ import {
   type MenuConfig,
   type PageConfig,
   type PageConfigContent,
+  type ReviewDestination,
   type SocialLinks,
 } from "@/lib/mock/customer-page";
 import { reviewUrlFor, type MockLocation } from "@/lib/mock/locations";
@@ -40,21 +41,24 @@ import {
   saveStoredPageData,
   subscribePageStorage,
 } from "@/lib/mock/store";
+import { clearMenuDocument } from "@/lib/mock/menu-document";
 import { useMockBusiness, useMockLocations } from "@/lib/use-business";
 import {
   menuLimitIssue,
   namedMenuItemCount,
   pageConfigIssues,
 } from "@/lib/validation/page-config";
+import { validateGoogleReviewUrl } from "@/lib/validation";
 import { supportsLoyalty } from "@/lib/plan-features";
 import {
   ButtonsSection,
   PageContentSection,
+  ReviewSitesSection,
   SocialSection,
   SuggestionsSection,
 } from "./customer-page-items";
 import { CustomerPagePreview, PhoneFrame } from "./customer-page-preview";
-import { CloseIcon, LockIcon } from "./icons";
+import { CloseIcon } from "./icons";
 import { Modal } from "./modal";
 import { SectionError } from "./section-error";
 
@@ -244,6 +248,10 @@ function EditorForLocation({
     patchActive((current) => ({ ...current, menu }));
   }
 
+  function patchReviewSites(next: ReviewDestination[]) {
+    patchActive((current) => ({ ...current, review_destinations: next }));
+  }
+
   function patchAnnouncement(patch: Partial<PageConfig["announcement"]>) {
     patchActive((current) => ({
       ...current,
@@ -333,6 +341,8 @@ function EditorForLocation({
   function handleReset() {
     const empty = pageContent(emptyPageConfig());
     saveMockPageConfig(scenario, location.id, empty);
+    // The uploaded whole menu belongs to this page, so a reset removes it too.
+    void clearMenuDocument(location.slug);
     const result = saveStoredPageData(location.slug, {
       page_config: empty,
       social_links: {},
@@ -518,6 +528,7 @@ function EditorForLocation({
               Buttons
             </h2>
             <ButtonsSection
+              slug={location.slug}
               businessType={business.business_type}
               config={draftConfig}
               onPatchButtons={patchButtons}
@@ -544,16 +555,17 @@ function EditorForLocation({
           </section>
 
           <section aria-labelledby="review-heading" className="mt-6">
-            <h2 id="review-heading" className="sr-only">
-              Review buttons
+            <h2 id="review-heading" className="text-[13px] font-medium text-ink">
+              Review sites
             </h2>
-            <div className="flex items-center justify-between rounded-card border border-black/10 bg-white p-4 shadow-soft">
-              <span className="flex items-center gap-2 text-[13px] text-ink">
-                <LockIcon size={16} />
-                Review buttons
-              </span>
-              <span className="text-[12px] text-ink-muted">Always shown</span>
-            </div>
+            <ReviewSitesSection
+              googleReviewValid={
+                validateGoogleReviewUrl(reviewUrl) === undefined
+              }
+              destinations={draftConfig.review_destinations ?? []}
+              onChange={patchReviewSites}
+              highlight={highlight}
+            />
           </section>
 
           {/* "Copy from another location" (rules 11.10), shown only when the

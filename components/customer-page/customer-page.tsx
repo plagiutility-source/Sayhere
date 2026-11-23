@@ -9,6 +9,7 @@ import { businessOwnsSlug } from "@/lib/mock/locations";
 import { displayableLogo, resolveStoredPage } from "@/lib/mock/store";
 import { supportsLoyalty } from "@/lib/plan-features";
 import { useBusiness, useStoredPageData } from "@/lib/use-business";
+import { useMenuDocument } from "@/lib/use-menu-document";
 import { useLoyaltyState } from "@/lib/use-loyalty";
 import {
   clampText,
@@ -16,6 +17,7 @@ import {
   MAX_THANK_YOU_LENGTH,
   shownButtons,
   shownCustomLinks,
+  shownReviewDestinations,
   shownSocialIcons,
   visibleAnnouncementText,
   type CustomerButton,
@@ -125,6 +127,12 @@ export function CustomerPage(props: CustomerPageProps) {
     ...baseBusiness,
     social_links: effectiveSocials ?? baseBusiness.social_links,
   };
+  // MOCK ONLY: the uploaded whole menu (PDF or photo) lives in IndexedDB and is
+  // loaded after mount. It is shown to customers exactly as uploaded.
+  const menuDocument = useMenuDocument(
+    slug,
+    Boolean(effectiveConfig?.menu.document),
+  );
   // Colours and page background come only from getBrandTheme (business-rules 10).
   const theme = getBrandTheme(effectiveBusiness);
   const [screen, setScreen] = useState<CustomerScreen>(
@@ -175,6 +183,9 @@ export function CustomerPage(props: CustomerPageProps) {
   const customLinks = effectiveConfig
     ? shownCustomLinks(effectiveConfig, effectiveBusiness.business_type)
     : [];
+  // Extra review sites (Zomato, Swiggy, Yelp, OYO, Airbnb, custom): shown only
+  // when on AND valid. Google keeps its own link and stays the first option.
+  const reviewDestinations = shownReviewDestinations(effectiveConfig);
   // When saved content arrived after mount, the announcement and "Open now"
   // values computed on the server for the static config are stale, so derive
   // them again with the SAME pure helpers (client only, never during SSR).
@@ -251,6 +262,7 @@ export function CustomerPage(props: CustomerPageProps) {
             theme={theme}
             reviewUrl={reviewUrl}
             reviewUrlValid={reviewUrlValid}
+            destinations={reviewDestinations}
             onWriteForMe={() => setScreen("details")}
             onBack={() => setScreen("choice")}
           />
@@ -270,6 +282,7 @@ export function CustomerPage(props: CustomerPageProps) {
             theme={theme}
             reviewUrl={reviewUrl}
             reviewUrlValid={reviewUrlValid}
+            destinations={reviewDestinations}
             mode={mockMode}
             answers={reviewAnswers}
             onContinue={() => setScreen("thanks")}
@@ -296,6 +309,9 @@ export function CustomerPage(props: CustomerPageProps) {
             config={effectiveConfig}
             businessType={effectiveBusiness.business_type}
             menuItemLimit={menuItemLimit}
+            menuDocument={
+              effectiveConfig.menu.document ? menuDocument : null
+            }
             theme={theme}
             onBack={goHome}
           />

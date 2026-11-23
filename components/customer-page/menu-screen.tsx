@@ -14,7 +14,12 @@ import {
   MENU_TAGS,
   menuTitle,
 } from "@/lib/customer-page";
-import type { MenuImage, MenuItem, PageConfig } from "@/lib/mock/customer-page";
+import type {
+  MenuDocumentContent,
+  MenuImage,
+  MenuItem,
+  PageConfig,
+} from "@/lib/mock/customer-page";
 import { isValidMenuImage } from "@/lib/validation/page-config";
 import { BackButton } from "./back-button";
 import { PhotoViewer } from "./photo-viewer";
@@ -84,6 +89,7 @@ export function MenuScreen({
   config,
   businessType,
   menuItemLimit,
+  menuDocument,
   theme,
   onBack,
 }: {
@@ -91,6 +97,8 @@ export function MenuScreen({
   businessType: BusinessType;
   /** Plan menu-item limit; `null` = unlimited (business-rules.md 11 rule 5). */
   menuItemLimit: number | null;
+  /** The uploaded whole menu; shown exactly as uploaded, never split up. */
+  menuDocument: MenuDocumentContent | null;
   theme: BrandTheme;
   onBack: () => void;
 }) {
@@ -126,34 +134,66 @@ export function MenuScreen({
         color={theme.primary}
         onPrimary={theme.onPrimary}
       />
-      <div className="mt-xl grid gap-xl">
-        {categories.map((category, categoryIndex) => (
-          <section key={categoryIndex}>
-            {category.name ? (
-              <h2 className="text-[14px] font-medium uppercase tracking-[0.04em] text-ink-muted">
-                {category.name}
-              </h2>
-            ) : null}
-            <ul className="mt-sm grid gap-md">
-              {category.items.map((item, itemIndex) => (
-                <MenuItemRow
-                  key={itemIndex}
-                  item={item}
-                  onViewPhoto={(picked, element) => {
-                    trigger.current = element;
-                    setViewing(picked);
-                  }}
-                />
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
-      {hasPhotos ? (
-        <p className="mt-xl text-[11px] text-ink-muted">
-          Photos are AI-generated for illustration.
+      {config.menu.document && !menuDocument ? (
+        <p className="mt-xl text-[14px] text-ink-muted">
+          This menu could not be loaded. Please ask staff for the menu.
         </p>
       ) : null}
+      {menuDocument ? (
+        // The uploaded menu only: its pages are shown as clear full-width
+        // images (a PDF is rendered to images on upload), so no PDF toolbar or
+        // download bar appears and nothing is split into items.
+        <section className="mt-xl grid gap-md">
+          {menuDocument.pages.map((page, index) => (
+            <div
+              key={index}
+              className="overflow-hidden rounded-control border border-black/10 bg-white"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={page}
+                alt={
+                  menuDocument.pages.length > 1
+                    ? `${menuDocument.name} — page ${index + 1}`
+                    : `${menuDocument.name} — full menu`
+                }
+                className="block w-full"
+              />
+            </div>
+          ))}
+        </section>
+      ) : (
+        <>
+          <div className="mt-xl grid gap-xl">
+            {categories.map((category, categoryIndex) => (
+              <section key={categoryIndex}>
+                {category.name ? (
+                  <h2 className="text-[14px] font-medium uppercase tracking-[0.04em] text-ink-muted">
+                    {category.name}
+                  </h2>
+                ) : null}
+                <ul className="mt-sm grid gap-md">
+                  {category.items.map((item, itemIndex) => (
+                    <MenuItemRow
+                      key={itemIndex}
+                      item={item}
+                      onViewPhoto={(picked, element) => {
+                        trigger.current = element;
+                        setViewing(picked);
+                      }}
+                    />
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+          {hasPhotos ? (
+            <p className="mt-xl text-[11px] text-ink-muted">
+              Photos are AI-generated for illustration.
+            </p>
+          ) : null}
+        </>
+      )}
       {viewing && viewingImage ? (
         <PhotoViewer
           name={clampText(viewing.name, MAX_MENU_ITEM_NAME_LENGTH)}

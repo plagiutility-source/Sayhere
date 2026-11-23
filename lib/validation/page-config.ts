@@ -17,6 +17,8 @@ import type {
   MenuConfig,
   MenuImage,
   PageConfig,
+  ReviewDestination,
+  ReviewPlatform,
   SocialKey,
   SocialLinks,
 } from "@/lib/mock/customer-page";
@@ -34,6 +36,106 @@ export const MAX_LINK_LENGTH = 2048;
 
 /** Menu lists max 12 per location (PRD 5.5.6). */
 export const MAX_MENU_CATEGORIES = 12;
+
+/** Display name kept for an uploaded whole-menu document. */
+export const MAX_MENU_DOCUMENT_NAME_LENGTH = 120;
+
+/**
+ * Extra review sites per page, next to Google. A fixed demo cap keeps the
+ * customer page short; plans may lower it in Stage 4.
+ */
+export const MAX_REVIEW_DESTINATIONS = 6;
+export const MAX_REVIEW_SITE_LABEL_LENGTH = 40;
+
+/** Platforms the "Add review site" picker offers (Google has its own link). */
+export const REVIEW_PLATFORMS: readonly ReviewPlatform[] = [
+  "zomato",
+  "swiggy",
+  "yelp",
+  "oyo",
+  "airbnb",
+  "custom",
+];
+
+export const REVIEW_PLATFORM_LABELS: Record<ReviewPlatform, string> = {
+  zomato: "Zomato",
+  swiggy: "Swiggy",
+  yelp: "Yelp",
+  oyo: "OYO",
+  airbnb: "Airbnb",
+  custom: "Other site",
+};
+
+/** Host allowlist per platform; `custom` accepts any https host. */
+const REVIEW_PLATFORM_HOSTS: Record<Exclude<ReviewPlatform, "custom">, readonly string[]> = {
+  zomato: ["zomato.com"],
+  swiggy: ["swiggy.com"],
+  yelp: ["yelp.com", "yelp.ca", "yelp.co.uk", "yelp.com.au"],
+  oyo: ["oyorooms.com", "oyo.com"],
+  airbnb: ["airbnb.com", "airbnb.co.in", "airbnb.co.uk", "airbnb.in", "airbnb.com.au"],
+};
+
+const REVIEW_HOST_LABEL: Record<ReviewPlatform, string> = {
+  zomato: "zomato.com",
+  swiggy: "swiggy.com",
+  yelp: "yelp.com",
+  oyo: "oyorooms.com",
+  airbnb: "airbnb.com",
+  custom: "",
+};
+
+export function isReviewPlatform(value: unknown): value is ReviewPlatform {
+  return typeof value === "string" && (REVIEW_PLATFORMS as readonly string[]).includes(value);
+}
+
+/** https + the platform's host allowlist (`custom` = any https host). */
+export function isValidReviewDestinationUrl(
+  platform: ReviewPlatform,
+  value: string,
+): boolean {
+  if (!isValidHttpsUrl(value)) return false;
+  if (platform === "custom") return true;
+  const host = new URL(value.trim()).hostname.toLowerCase();
+  return REVIEW_PLATFORM_HOSTS[platform].some(
+    (allowed) => host === allowed || host.endsWith(`.${allowed}`),
+  );
+}
+
+/** The name shown to customers: the owner's label, else the platform name. */
+export function reviewSiteLabel(
+  destination: Pick<ReviewDestination, "platform" | "label">,
+): string {
+  const typed = destination.label.trim();
+  if (destination.platform === "custom") return typed;
+  return typed || REVIEW_PLATFORM_LABELS[destination.platform];
+}
+
+/** Inline error for one review site; `undefined` when it can be shown. */
+export function reviewDestinationError(
+  destination: ReviewDestination,
+): string | undefined {
+  const label = destination.label.trim();
+  if (label.length > MAX_REVIEW_SITE_LABEL_LENGTH) {
+    return `Keep the site name under ${MAX_REVIEW_SITE_LABEL_LENGTH} characters.`;
+  }
+  if (destination.platform === "custom" && !label) {
+    return "Enter the site name.";
+  }
+  if (!destination.url.trim()) return "Paste the link.";
+  if (!isValidReviewDestinationUrl(destination.platform, destination.url)) {
+    return destination.platform === "custom"
+      ? "Link must start with https://"
+      : `Link must be on ${REVIEW_HOST_LABEL[destination.platform]}`;
+  }
+  return undefined;
+}
+
+/** Shown only when on AND valid, the same rule as every other page item. */
+export function isReviewDestinationShown(
+  destination: ReviewDestination,
+): boolean {
+  return destination.on && reviewDestinationError(destination) === undefined;
+}
 
 /**
  * Menu photo reference (AI_MENU_PHOTOS.md). The key is a server-generated
@@ -455,10 +557,10 @@ export function pageConfigIssues(
     }
   }
 
-  // PRD 5.5.4 (Menu): the item is valid only with at least one named item, so
-  // an On-but-empty menu cannot be saved (rule 11.17); the customer page simply
-  // keeps the button hidden until then.
-  if (b.menu.on && namedMenuItemCount(config.menu) === 0) {
+  // PRD 5.5.4 (Menu): the item is valid only with at least one named item or
+  // an uploaded whole menu, so an On-but-empty menu cannot be saved (rule
+  // 11.17); the customer page keeps the button hidden until then.
+  if (b.menu.on && namedMenuItemCount(config.menu) === 0 && !config.menu.document) {
     issues.push({
       key: "row-menu",
       label: "Menu",
@@ -488,6 +590,18 @@ export function pageConfigIssues(
       });
     }
   }
+
+  (config.review_destinations ?? []).forEach((destination) => {
+    if (!destination.on) return;
+    const error = reviewDestinationError(destination);
+    if (error) {
+      issues.push({
+        key: "row-review-sites",
+        label: reviewSiteLabel(destination),
+        message: error,
+      });
+    }
+  });
 
   b.custom_links.forEach((link, index) => {
     if (!link.on) return;

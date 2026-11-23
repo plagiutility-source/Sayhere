@@ -50,11 +50,16 @@ import {
   namedMenuItemCount,
   phoneError,
 } from "@/lib/validation/page-config";
-import { MAX_MENU_PDF_BYTES } from "@/lib/menu-import";
+import {
+  clearMenuDocument,
+  fileToMenuDocument,
+  MAX_MENU_DOCUMENT_BYTES,
+  menuDocumentError,
+  saveMenuDocument,
+} from "@/lib/mock/menu-document";
 import { ActivateButton } from "./activate-button";
 import { EditorItemRow } from "./editor-item-row";
-import { CloseIcon, PhotoIcon, SparklesIcon, UploadIcon } from "./icons";
-import { MenuImportDialog } from "./menu-import-dialog";
+import { CloseIcon, PhotoIcon, UploadIcon } from "./icons";
 import { MenuPhotoDialog } from "./menu-photo-dialog";
 
 const TAG_OPTIONS: { value: "" | MenuTag; label: string }[] = [
@@ -67,6 +72,7 @@ const TAG_OPTIONS: { value: "" | MenuTag; label: string }[] = [
 // ---------------------------------------------------------------------------
 
 export function MenuRow({
+  slug,
   businessType,
   config,
   onPatchButtons,
@@ -76,6 +82,8 @@ export function MenuRow({
   planName,
   highlight,
 }: {
+  /** Slug of the page being edited; the uploaded whole menu is stored per slug. */
+  slug: string;
   businessType: BusinessType;
   config: PageConfig;
   onPatchButtons: (patch: Partial<PageConfig["buttons"]>) => void;
@@ -110,22 +118,29 @@ export function MenuRow({
   const overLimit = menuItemLimit !== null && namedCount > menuItemLimit;
   const atCategoryLimit = menu.categories.length >= MAX_MENU_CATEGORIES;
 
-  // Both entry paths (PRD 5.5.6): an AI PDF import or the manual builder.
-  // An empty menu opens on the upload path; an existing one on the builder.
+  // Two ways to publish a menu (PRD 5.5.6): upload the whole printed menu as
+  // it is, or type the items manually. An empty menu opens on upload.
   const [entryMode, setEntryMode] = useState<"upload" | "manual">(() =>
-    menu.categories.length > 0 ? "manual" : "upload",
+    menu.document ? "upload" : menu.categories.length > 0 ? "manual" : "upload",
   );
-  // The editor starts empty and loads the saved page after mount. If that
-  // saved page already has menu items, show the manual builder instead of
-  // leaving the owner on the "Upload PDF" screen with the items hidden.
+  // The editor starts empty and loads the saved page after mount. Follow the
+  // saved state: an uploaded menu on the upload tab, typed items on the
+  // manual builder.
   useEffect(() => {
-    if (menu.categories.length > 0) setEntryMode("manual");
-  }, [menu.categories.length]);
-  const [importOpen, setImportOpen] = useState(false);
-  const [importStatus, setImportStatus] = useState<string | null>(null);
+    if (menu.document) setEntryMode("upload");
+    else if (menu.categories.length > 0) setEntryMode("manual");
+  }, [menu.categories.length, menu.document]);
+  const [docBusy, setDocBusy] = useState(false);
+  const [docError, setDocError] = useState<string | null>(null);
+  const [menuStatus, setMenuStatus] = useState<string | null>(null);
+
+  /** Every menu patch keeps the uploaded document unless it changes it. */
+  function patchMenu(patch: Partial<MenuConfig>) {
+    onPatchMenu({ ...menu, ...patch });
+  }
 
   function updateCategory(index: number, patch: Partial<MenuCategory>) {
-    onPatchMenu({
+    patchMenu({
       categories: menu.categories.map((category, i) =>
         i === index ? { ...category, ...patch } : category,
       ),
@@ -133,13 +148,13 @@ export function MenuRow({
   }
 
   function removeCategory(index: number) {
-    onPatchMenu({
+    patchMenu({
       categories: menu.categories.filter((_, i) => i !== index),
     });
   }
 
   function addCategory() {
-    onPatchMenu({
+    patchMenu({
       categories: [...menu.categories, { name: "", items: [] }],
     });
   }
@@ -168,6 +183,45 @@ export function MenuRow({
     });
   }
 
+  async function handleMenuFile(file: File) {
+    const problem = menuDocumentError(file);
+    if (problem) {
+      setDocError(problem);
+      setMenuStatus(null);
+      return;
+    }
+    setDocError(null);
+    setDocBusy(true);
+    try {
+      const stored = await fileToMenuDocument(file);
+      if (!(await saveMenuDocument(slug, stored))) {
+        setDocError(
+          "This file could not be stored in the browser. Try a smaller file.",
+        );
+        return;
+      }
+      patchMenu({ document: { name: stored.name, kind: stored.kind } });
+      setMenuStatus(
+        `${stored.name} uploaded. Customers now see the whole menu exactly as it is.`,
+      );
+    } catch (error) {
+      setDocError(
+        error instanceof Error ? error.message : "That file could not be read.",
+      );
+    } finally {
+      setDocBusy(false);
+    }
+  }
+
+  async function removeMenuFile() {
+    setDocBusy(true);
+    setDocError(null);
+    await clearMenuDocument(slug);
+    setDocBusy(false);
+    patchMenu({ document: null });
+    setMenuStatus("Uploaded menu removed. Customers will not see it.");
+  }
+
   return (
     <EditorItemRow
       id="row-menu"
@@ -184,6 +238,7 @@ export function MenuRow({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-[12px] text-ink-muted">
             Items {namedCount} / {limitLabel(menuItemLimit)}
+            {menu.document ? " · Uploaded menu" : ""}
             {usage
               ? ` · AI photos ${usage.remaining} / ${usage.limit} left${
                   usage.period === "lifetime" ? " (trial)" : ""
@@ -204,6 +259,10 @@ export function MenuRow({
           </p>
         ) : null}
 
+        {/* One way at a time: while a menu file is uploaded, customers see only
+            its pages, so the typed builder stays out of the way until the
+            upload is removed. */}
+        {menu.document ? null : (
         <div
           role="group"
           aria-label="How to add your menu"
@@ -219,8 +278,8 @@ export function MenuRow({
                 : "text-ink-muted hover:text-ink"
             }`}
           >
-            <SparklesIcon size={15} />
-            Upload PDF
+            <UploadIcon size={15} />
+            Upload menu
           </button>
           <button
             type="button"
@@ -235,55 +294,101 @@ export function MenuRow({
             Type manually
           </button>
         </div>
+        )}
 
-        {importStatus ? (
+        {menuStatus ? (
           <p
             role="status"
             className="rounded-control bg-emerald-50 px-3 py-2 text-[12px] text-emerald-800"
           >
-            {importStatus}
+            {menuStatus}
           </p>
         ) : null}
 
-        {entryMode === "upload" ? (
+        {entryMode === "upload" || menu.document ? (
           <div className="rounded-card border border-black/10 bg-surface-muted/50 p-4">
             <div className="flex items-start gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-brand-blue shadow-soft">
-                <SparklesIcon size={18} />
+                <UploadIcon size={18} />
               </span>
               <div className="min-w-0">
                 <p className="text-[13px] font-medium text-ink">
-                  Let AI build your {menuLabel(businessType).toLowerCase()}
+                  Show your menu exactly as it is
                 </p>
                 <p className="mt-1 text-[12px] text-ink-muted">
-                  Upload a PDF. AI finds the lists, items and prices, writes
-                  short descriptions and creates a photo for each dish. You
-                  review everything before it is added.
+                  Upload your menu as a PDF or a photo. Each PDF page becomes a
+                  clear, full-width image, so customers see the whole menu with
+                  no PDF toolbar or download bar — nothing is split into items,
+                  re-ordered or rewritten.
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setImportStatus(null);
-                setImportOpen(true);
+
+            <input
+              id="menu-document-input"
+              type="file"
+              accept="application/pdf,.pdf,image/png,image/jpeg,image/webp"
+              className="sr-only"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) void handleMenuFile(file);
               }}
-              className="mt-3 inline-flex h-10 items-center gap-2 rounded-control bg-brand-blue px-4 text-[13px] font-medium text-white hover:bg-brand-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue focus-visible:ring-offset-2"
-            >
-              <UploadIcon size={16} />
-              Upload menu PDF
-            </button>
+            />
+
+            {menu.document ? (
+              <div className="mt-3 rounded-control border border-black/10 bg-white p-3">
+                <p className="truncate text-[13px] font-medium text-ink">
+                  {menu.document.name}
+                </p>
+                <p className="mt-1 text-[12px] text-emerald-700">
+                  Uploaded — customers see these pages only. Typed items are not
+                  shown while a file is uploaded.
+                </p>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <label
+                    htmlFor="menu-document-input"
+                    className="inline-flex h-9 cursor-pointer items-center rounded-control border border-black/15 bg-white px-3 text-[13px] font-medium text-ink hover:bg-surface-muted focus-within:ring-2 focus-within:ring-brand-blue"
+                  >
+                    Replace file
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => void removeMenuFile()}
+                    disabled={docBusy}
+                    className="inline-flex h-9 items-center rounded-control px-2 text-[13px] font-medium text-red-700 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue disabled:opacity-60"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <label
+                htmlFor="menu-document-input"
+                className={`mt-3 inline-flex h-10 cursor-pointer items-center gap-2 rounded-control bg-brand-blue px-4 text-[13px] font-medium text-white hover:bg-brand-navy focus-within:ring-2 focus-within:ring-brand-blue focus-within:ring-offset-2 ${
+                  docBusy ? "pointer-events-none opacity-60" : ""
+                }`}
+              >
+                <UploadIcon size={16} />
+                {docBusy ? "Uploading…" : "Upload menu PDF or photo"}
+              </label>
+            )}
+
+            {docError ? (
+              <p role="alert" className="mt-2 text-[12px] text-red-700">
+                {docError}
+              </p>
+            ) : null}
+
             <p className="mt-2 text-[12px] text-ink-muted">
-              PDF up to {Math.round(MAX_MENU_PDF_BYTES / (1024 * 1024))} MB ·{" "}
-              {limitLabel(menuItemLimit)} items on your plan
-              {usage
-                ? ` · ${usage.remaining} AI ${
-                    usage.remaining === 1 ? "photo" : "photos"
-                  } left`
-                : ""}
+              PDF, PNG, JPG or WebP up to{" "}
+              {Math.round(MAX_MENU_DOCUMENT_BYTES / (1024 * 1024))} MB. The
+              uploaded file does not use your plan’s menu-item slots.
             </p>
             <p className="mt-1 text-[12px] text-ink-muted">
-              Prefer to type it yourself? Switch to “Type manually”.
+              {menu.document
+                ? "Prefer to list items one at a time? Remove the uploaded file and switch to “Type manually” — nothing is deleted before that."
+                : "Prefer to list items yourself? Switch to “Type manually”."}
             </p>
           </div>
         ) : (
@@ -302,7 +407,9 @@ export function MenuRow({
 
         {namedCount === 0 ? (
           <p className="text-[12px] text-ink-muted">
-            The Menu button stays hidden until you add at least one item.
+            {menu.document
+              ? "Add items here if you also want a typed list under the uploaded menu."
+              : "The Menu button stays hidden until you add at least one item or upload your menu."}
           </p>
         ) : (
           <p className="text-[12px] text-ink-muted">
@@ -395,37 +502,6 @@ export function MenuRow({
           </>
         )}
       </div>
-
-      <MenuImportDialog
-        open={importOpen}
-        businessType={businessType}
-        existingMenu={menu}
-        menuItemLimit={menuItemLimit}
-        aiAllowance={aiAllowance}
-        planName={planName}
-        onApply={(nextMenu, summary) => {
-          onPatchMenu(nextMenu);
-          setEntryMode("manual");
-          setImportStatus(
-            `Added ${summary.addedItems} ${
-              summary.addedItems === 1 ? "item" : "items"
-            } from ${summary.fileName}${
-              summary.photoCount > 0
-                ? ` with ${summary.photoCount} AI ${
-                    summary.photoCount === 1 ? "photo" : "photos"
-                  }`
-                : " without photos"
-            }${
-              summary.skippedItems > 0
-                ? `; ${summary.skippedItems} did not fit your plan`
-                : ""
-            }.`,
-          );
-          refreshUsage();
-        }}
-        onClose={() => setImportOpen(false)}
-        onUsageChange={refreshUsage}
-      />
 
       <MenuPhotoDialog
         open={photoTarget !== null && photoItem !== null}

@@ -27,6 +27,8 @@ import type { BusinessType } from "@/lib/brand/tokens";
 import type {
   MenuConfig,
   PageConfig,
+  ReviewDestination,
+  ReviewPlatform,
   SocialKey,
   SocialLinks,
 } from "@/lib/mock/customer-page";
@@ -35,9 +37,15 @@ import {
   mapsValueError,
   MAX_CUSTOM_LINKS,
   MAX_PAYEE_NAME_LENGTH,
+  MAX_REVIEW_DESTINATIONS,
+  MAX_REVIEW_SITE_LABEL_LENGTH,
   MAX_UPI_ID_LENGTH,
   payeeNameError,
   phoneError,
+  REVIEW_PLATFORM_LABELS,
+  REVIEW_PLATFORMS,
+  reviewDestinationError,
+  reviewSiteLabel,
   socialLinkError,
   upiIdError,
 } from "@/lib/validation/page-config";
@@ -265,6 +273,7 @@ function LoyaltyRow({
 }
 
 export function ButtonsSection({
+  slug,
   businessType,
   config,
   onPatchButtons,
@@ -277,6 +286,8 @@ export function ButtonsSection({
   onToggleLoyalty,
   highlight,
 }: {
+  /** Slug of the page being edited; the uploaded whole menu is stored per slug. */
+  slug: string;
   businessType: BusinessType;
   config: PageConfig;
   onPatchButtons: (patch: Partial<PageConfig["buttons"]>) => void;
@@ -319,6 +330,7 @@ export function ButtonsSection({
         ) : null}
 
         <MenuRow
+          slug={slug}
           businessType={businessType}
           config={config}
           onPatchButtons={onPatchButtons}
@@ -569,6 +581,153 @@ export function ButtonsSection({
         </p>
       </Modal>
     </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Review sites: extra places a happy customer can review the business, next
+// to Google (Google's own link stays on the location). Stored per page in
+// `page_config.review_destinations`.
+// ---------------------------------------------------------------------------
+
+export function ReviewSitesSection({
+  googleReviewValid,
+  destinations,
+  onChange,
+  highlight,
+}: {
+  googleReviewValid: boolean;
+  destinations: ReviewDestination[];
+  onChange: (next: ReviewDestination[]) => void;
+  highlight: string | null;
+}) {
+  const [platform, setPlatform] = useState<ReviewPlatform>("zomato");
+  const atCap = destinations.length >= MAX_REVIEW_DESTINATIONS;
+
+  function patchAt(index: number, patch: Partial<ReviewDestination>) {
+    onChange(
+      destinations.map((row, i) => (i === index ? { ...row, ...patch } : row)),
+    );
+  }
+
+  return (
+    <div
+      id="row-review-sites"
+      className={`mt-3 scroll-mt-24 rounded-card border border-black/10 bg-white p-4 shadow-soft ${
+        highlight === "row-review-sites" ? "ring-2 ring-brand-blue" : ""
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-2 text-[13px] font-medium text-ink">
+          <StarIcon size={16} /> Review sites
+        </span>
+        <span className="text-[12px] text-ink-muted">
+          {destinations.length} / {MAX_REVIEW_DESTINATIONS}
+        </span>
+      </div>
+      <p className="mt-2 text-[12px] text-ink-muted">
+        Customers see these after a happy review, next to Google. Google uses
+        your review link from Locations
+        {googleReviewValid ? "." : " — it is not set yet."}
+      </p>
+
+      {destinations.length === 0 ? (
+        <p className="mt-3 rounded-control bg-surface-muted px-3 py-2 text-[12px] text-ink-muted">
+          No other sites yet. Google is always the first option.
+        </p>
+      ) : (
+        <ul className="mt-3 flex flex-col gap-3">
+          {destinations.map((destination, index) => (
+            <li
+              key={`${destination.platform}-${index}`}
+              className="rounded-control border border-black/10 p-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[13px] font-medium text-ink">
+                  {reviewSiteLabel(destination) ||
+                    REVIEW_PLATFORM_LABELS[destination.platform]}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChange(destinations.filter((_, i) => i !== index))
+                  }
+                  className="inline-flex h-8 items-center rounded-control border border-black/15 bg-white px-2 text-[12px] font-medium text-red-700 hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
+                >
+                  Remove
+                </button>
+              </div>
+              <div className="mt-2 flex flex-col gap-2">
+                {destination.platform === "custom" ? (
+                  <Input
+                    label="Site name"
+                    value={destination.label}
+                    maxLength={MAX_REVIEW_SITE_LABEL_LENGTH}
+                    onChange={(event) =>
+                      patchAt(index, { label: event.target.value })
+                    }
+                    error={undefined}
+                  />
+                ) : null}
+                <Input
+                  label="Link (https://)"
+                  value={destination.url}
+                  maxLength={2048}
+                  onChange={(event) => patchAt(index, { url: event.target.value })}
+                  error={
+                    destination.url.trim()
+                      ? reviewDestinationError(destination)
+                      : undefined
+                  }
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="mt-3 flex flex-wrap items-end gap-2">
+        <label className="flex flex-col gap-1 text-[12px] font-medium text-ink">
+          Add site
+          <select
+            value={platform}
+            onChange={(event) =>
+              setPlatform(event.target.value as ReviewPlatform)
+            }
+            className="h-10 rounded-control border border-black/15 bg-white px-3 text-[13px] font-normal text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
+          >
+            {REVIEW_PLATFORMS.map((value) => (
+              <option key={value} value={value}>
+                {REVIEW_PLATFORM_LABELS[value]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          disabled={atCap}
+          onClick={() =>
+            onChange([
+              ...destinations,
+              {
+                platform,
+                label: REVIEW_PLATFORM_LABELS[platform],
+                url: "",
+                on: true,
+              },
+            ])
+          }
+          className="inline-flex h-10 items-center rounded-control border border-black/15 bg-white px-3 text-[13px] font-medium text-ink hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          Add review site
+        </button>
+      </div>
+      {atCap ? (
+        <p className="mt-2 text-[12px] text-ink-muted">
+          You can add up to {MAX_REVIEW_DESTINATIONS} review sites per page.
+        </p>
+      ) : null}
+    </div>
   );
 }
 

@@ -52,13 +52,22 @@ dashboard URL:
 Loyalty and AI-photo credits each have their own `syehere.mock.*` keys. To reset, clear site data
 for `localhost:3000` (or just that key) and reload.
 
-The menu PDF import is a labelled demo: it validates the PDF and runs the real review,
-limit, photo-reservation and save flow, but returns a sample menu instead of calling AI.
-No PDF or customer data leaves the browser.
+A menu can be added two ways: upload the printed menu as a PDF or photo, which customers see
+whole and unchanged, or type the items yourself in the menu builder. An uploaded PDF is drawn
+into one clear image per page in the browser, so customers never get the PDF viewer's download
+bar, and while a file is uploaded only its pages are shown (typed items stay hidden). The
+uploaded pages stay in this browser (IndexedDB); no PDF or customer data leaves it.
+
+The PDF renderer (`pdfjs-dist`) needs its worker at `public/pdf.worker.min.mjs`; re-copy it from
+`node_modules/pdfjs-dist/build/` after upgrading that package.
+
+A happy customer reviews on Google, and the page editor can add up to six more review sites
+(Zomato, Swiggy, Yelp, OYO, Airbnb or any other https link) in **Review sites**. Those are
+"open the site" links; only Google gets the one-tap review form.
 
 ## Routes
 
-- `/customer-page` — public-page editor, including menu PDF import and AI photo mock
+- `/customer-page` — public-page editor, including whole-menu upload and AI photo mock
 - `/loyalty` — stamp card, rewards, staff and members
 - `/billing` — Syehere subscription (mock checkout and cancellation)
 - `/r/[slug]` — public review/customer page (try `/r/cafe01`)
@@ -69,7 +78,6 @@ No PDF or customer data leaves the browser.
 ```bash
 npm run typecheck
 npm run build
-npx tsx scripts/menu-import-check.ts
 npx tsx scripts/category-check.ts   # text match, proofs and the category lock
 npx tsx scripts/loyalty-rules-check.ts
 ```

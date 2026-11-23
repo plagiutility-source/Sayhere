@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import type { BrandTheme } from "@/lib/brand/theme";
 import type { BusinessType } from "@/lib/brand/tokens";
+import type { ReviewDestination } from "@/lib/mock/customer-page";
+import { reviewSiteLabel } from "@/lib/validation/page-config";
 import { Confetti } from "./confetti";
 import { CheckIcon, CopyIcon, StarIcon } from "./icons";
 import {
@@ -18,6 +20,8 @@ type ReviewScreenProps = {
   theme: BrandTheme;
   reviewUrl: string;
   reviewUrlValid: boolean;
+  /** Extra review sites (already filtered to on AND valid). */
+  destinations: ReviewDestination[];
   mode: ReviewGenMode;
   /** "Write it for me" answers; only these are used in the review text. */
   answers: ReviewAnswers;
@@ -62,6 +66,7 @@ export function ReviewScreen({
   theme,
   reviewUrl,
   reviewUrlValid,
+  destinations,
   mode,
   answers,
   onContinue,
@@ -127,7 +132,9 @@ export function ReviewScreen({
           Your review is ready
         </h1>
         <p className="mt-sm text-center text-[14px] text-ink-muted">
-          Copy it, then paste it on Google.
+          {destinations.length > 0
+            ? "Copy it, then paste it on the site you choose."
+            : "Copy it, then paste it on Google."}
         </p>
 
         {/* Turnstile placeholder: the bot check runs before generation in Stage 5. */}
@@ -185,10 +192,27 @@ export function ReviewScreen({
                 className="rounded-control border border-black/10 bg-surface-muted px-md py-sm text-center text-[13px] text-ink-muted"
                 role="status"
               >
-                The Google link isn&apos;t available right now. Copy your review
-                and paste it on Google yourself.
+                {destinations.length > 0
+                  ? "The Google link isn't available right now. Copy your review and paste it on the site you choose."
+                  : "The Google link isn't available right now. Copy your review and paste it on Google yourself."}
               </p>
             )}
+
+            {destinations.map((destination) => (
+              <a
+                key={`${destination.platform}-${destination.url}`}
+                href={destination.url}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                onClick={() => setPosted(true)}
+                className="inline-flex min-h-[48px] w-full items-center justify-between gap-sm rounded-control border border-black/15 bg-white px-md text-[15px] font-medium text-ink transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+              >
+                <span>Open {reviewSiteLabel(destination)}</span>
+                <span className="text-[12px] font-normal text-ink-muted">
+                  Opens the site
+                </span>
+              </a>
+            ))}
           </div>
         ) : null}
 

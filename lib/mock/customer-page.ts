@@ -32,6 +32,46 @@ export type SocialLinks = Partial<Record<SocialKey, SocialLink>>;
 
 export type MenuTag = "New" | "Popular" | "Veg" | "Spicy";
 
+/** The kind of file the owner uploaded as their printed menu. */
+export type MenuDocumentKind = "pdf" | "image";
+
+/**
+ * A whole uploaded menu (PDF or photo). Customers see this exact document —
+ * nothing is split into categories or items. `page_config` stores only the
+ * display name and kind; the file itself lives separately in the browser
+ * (`lib/mock/menu-document.ts`, MOCK ONLY).
+ */
+export type MenuDocument = { name: string; kind: MenuDocumentKind };
+
+/**
+ * The uploaded menu together with its page images (client only). A PDF is
+ * rendered into one clear image per page at upload time, so customers never see
+ * a browser PDF viewer.
+ */
+export type MenuDocumentContent = MenuDocument & { pages: string[] };
+
+/**
+ * A review site other than Google. Google keeps its own per-location link
+ * (`google_review_url`); these are additional places a happy customer can be
+ * sent to, e.g. Zomato or Yelp. "custom" is any other https site.
+ */
+export type ReviewPlatform =
+  | "yelp"
+  | "zomato"
+  | "swiggy"
+  | "oyo"
+  | "airbnb"
+  | "custom";
+
+/** One extra review site on a customer page (stored in `page_config`). */
+export type ReviewDestination = {
+  platform: ReviewPlatform;
+  /** Display name; the owner types it for a custom site. */
+  label: string;
+  url: string;
+  on: boolean;
+};
+
 /**
  * An approved AI-generated dish photo (AI_MENU_PHOTOS.md). Only OUR reference
  * is stored, never an owner-supplied URL: `key` names a file we generated and
@@ -57,7 +97,14 @@ export type MenuItem = {
   id?: string;
 };
 export type MenuCategory = { name: string; items: MenuItem[] };
-export type MenuConfig = { categories: MenuCategory[] };
+export type MenuConfig = {
+  categories: MenuCategory[];
+  /**
+   * An uploaded whole menu, shown to customers exactly as uploaded. Absent
+   * (or null) when the owner types the items instead.
+   */
+  document?: MenuDocument | null;
+};
 
 /** Weekday keys for the manual hours builder (PRD.md 5.5.7 allows two ranges). */
 export type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
@@ -81,6 +128,12 @@ type PageConfigBase = {
     custom_links: { on: boolean; label: string; url: string }[];
   };
   menu: MenuConfig;
+  /**
+   * Extra review sites shown after a happy review, next to Google. Google's
+   * own link stays on the location (`review_pages.google_review_url`). Absent
+   * on old saved configs, which keep the Google-only flow.
+   */
+  review_destinations?: ReviewDestination[];
   /**
    * Per-page loyalty card visibility. Absent on old saved configs, which keep
    * the previous behaviour (follow the loyalty program).
@@ -260,6 +313,28 @@ const demoFullConfig: PageConfig = {
       },
     ],
   },
+  // Demo of the extra review sites: a happy customer can go to Zomato, Swiggy
+  // or Yelp as well as Google (the Google link is still the location's own).
+  review_destinations: [
+    {
+      platform: "zomato",
+      label: "Zomato",
+      url: "https://www.zomato.com/mumbai/spice-route",
+      on: true,
+    },
+    {
+      platform: "swiggy",
+      label: "Swiggy",
+      url: "https://www.swiggy.com/restaurants/spice-route-bandra-mumbai-12345",
+      on: true,
+    },
+    {
+      platform: "yelp",
+      label: "Yelp",
+      url: "https://www.yelp.com/biz/spice-route-mumbai",
+      on: true,
+    },
+  ],
 };
 
 /**
@@ -636,6 +711,7 @@ export function emptyPageConfig(): PageConfig {
       custom_links: [],
     },
     menu: { categories: [] },
+    review_destinations: [],
     loyalty: { on: true },
   };
 }

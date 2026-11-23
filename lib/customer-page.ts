@@ -24,11 +24,13 @@ import {
   isCustomLinkShown,
   isHoursShown,
   isPayShown,
+  isReviewDestinationShown,
   isValidHttpsUrl,
   isValidMapsValue,
   isValidPhone,
   isValidSocialUrl,
   MAX_CUSTOM_LINKS,
+  MAX_REVIEW_DESTINATIONS,
   namedMenuItemCount,
 } from "@/lib/validation/page-config";
 
@@ -48,6 +50,7 @@ import type {
   MenuCategory,
   MenuConfig,
   PageConfig,
+  ReviewDestination,
   SocialKey,
   SocialLinks,
   WeekHours,
@@ -180,9 +183,12 @@ export function menuLabel(type: BusinessType): string {
   }
 }
 
-/** PRD 5.5.6: the Menu button shows only when at least one item has a name. */
-export function menuHasNamedItem(menu: PageConfig["menu"]): boolean {
-  return namedMenuItemCount(menu) > 0;
+/**
+ * PRD 5.5.6: the Menu button shows when at least one item has a name or the
+ * owner uploaded a whole menu document (shown exactly as uploaded).
+ */
+export function menuHasContent(menu: PageConfig["menu"]): boolean {
+  return namedMenuItemCount(menu) > 0 || Boolean(menu.document);
 }
 
 /**
@@ -257,7 +263,7 @@ export function shownButtons(
   const b = config.buttons;
   const buttons: CustomerButton[] = [];
 
-  if (b.menu.on && menuHasNamedItem(config.menu)) {
+  if (b.menu.on && menuHasContent(config.menu)) {
     buttons.push({
       key: "menu",
       kind: "menu",
@@ -317,6 +323,19 @@ export function shownButtons(
   });
 
   return buttons;
+}
+
+/**
+ * Extra review sites that are on AND valid. Google is not in this list: it has
+ * its own link and always stays the first option.
+ */
+export function shownReviewDestinations(
+  config: PageConfig | null,
+): ReviewDestination[] {
+  if (!config) return [];
+  return (config.review_destinations ?? [])
+    .filter(isReviewDestinationShown)
+    .slice(0, MAX_REVIEW_DESTINATIONS);
 }
 
 /** The shown custom links (for the thank-you page, PRD 5.5.10). */

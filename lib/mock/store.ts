@@ -51,6 +51,7 @@ import {
   mockReviewPages,
   type MenuConfig,
   type PageConfig,
+  type ReviewDestination,
   type SocialKey,
   type SocialLinks,
   type WeekHours,
@@ -64,12 +65,17 @@ import {
   isValidMenuImage,
   isValidMenuItemId,
   isValidPhone,
+  isValidReviewDestinationUrl,
   isValidSocialUrl,
+  isReviewPlatform,
   MAX_CUSTOM_LINKS,
   MAX_HOURS_NOTE_LENGTH,
   MAX_MAPS_ADDRESS_LENGTH,
+  MAX_MENU_DOCUMENT_NAME_LENGTH,
   MAX_MENU_CATEGORIES,
   MAX_PAYEE_NAME_LENGTH,
+  MAX_REVIEW_DESTINATIONS,
+  MAX_REVIEW_SITE_LABEL_LENGTH,
   MAX_UPI_ID_LENGTH,
 } from "@/lib/validation/page-config";
 import {
@@ -688,8 +694,41 @@ function safeWeek(raw: unknown, fallback: WeekHours): WeekHours {
   return week;
 }
 
+function sanitizeMenuDocumentInfo(raw: unknown): MenuConfig["document"] {
+  if (!isRecord(raw)) return null;
+  const name = safeText(raw.name, MAX_MENU_DOCUMENT_NAME_LENGTH);
+  const kind = raw.kind === "pdf" || raw.kind === "image" ? raw.kind : null;
+  return name && kind ? { name, kind } : null;
+}
+
+/**
+ * Extra review sites from untrusted data. A known platform and a valid link
+ * are required; an invalid link is blanked so the editor can show the error
+ * and the customer page never renders it.
+ */
+function sanitizeReviewDestinations(raw: unknown): ReviewDestination[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, MAX_REVIEW_DESTINATIONS).flatMap((entry) => {
+    if (!isRecord(entry) || !isReviewPlatform(entry.platform)) return [];
+    const url =
+      typeof entry.url === "string" ? entry.url.trim().slice(0, 2048) : "";
+    return [
+      {
+        platform: entry.platform,
+        label: safeText(entry.label, MAX_REVIEW_SITE_LABEL_LENGTH),
+        url: isValidReviewDestinationUrl(entry.platform, url) ? url : "",
+        on: entry.on === true,
+      },
+    ];
+  });
+}
+
 function sanitizeMenu(raw: unknown): MenuConfig {
-  if (!isRecord(raw) || !Array.isArray(raw.categories)) return { categories: [] };
+  if (!isRecord(raw)) return { categories: [] };
+  const document = sanitizeMenuDocumentInfo(raw.document);
+  if (!Array.isArray(raw.categories)) {
+    return document ? { categories: [], document } : { categories: [] };
+  }
   let itemBudget = MAX_MENU_ITEM_TOTAL;
   const categories = raw.categories.slice(0, MAX_MENU_CATEGORIES).flatMap((category) => {
     if (!isRecord(category) || !Array.isArray(category.items)) return [];
@@ -735,7 +774,7 @@ function sanitizeMenu(raw: unknown): MenuConfig {
       },
     ];
   });
-  return { categories };
+  return document ? { categories, document } : { categories };
 }
 
 /**
@@ -835,6 +874,7 @@ export function sanitizePageConfig(raw: unknown): PageConfig | null {
       custom_links: customLinks,
     },
     menu: sanitizeMenu(raw.menu),
+    review_destinations: sanitizeReviewDestinations(raw.review_destinations),
     ...(isRecord(raw.loyalty)
       ? { loyalty: { on: raw.loyalty.on === true } }
       : {}),
