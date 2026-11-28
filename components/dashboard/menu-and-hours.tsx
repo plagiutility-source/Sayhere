@@ -12,7 +12,7 @@
  * show only the first N named items.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Input } from "@/components/input";
 import { Select } from "@/components/select";
 import { ClockIcon, ListIcon } from "@/components/customer-page/icons";
@@ -28,7 +28,6 @@ import {
   WEEKDAY_LABELS,
   WEEKDAY_ORDER,
 } from "@/lib/customer-page";
-import { readAiImageUsage, type AiImageUsage } from "@/lib/mock/ai-images";
 import type {
   DayHours,
   MenuCategory,
@@ -39,7 +38,7 @@ import type {
   PageConfig,
   Weekday,
 } from "@/lib/mock/customer-page";
-import { limitLabel, type AiImageAllowance } from "@/lib/mock/plans";
+import { limitLabel } from "@/lib/mock/plans";
 import {
   addressError,
   hoursNoteError,
@@ -57,10 +56,20 @@ import {
   menuDocumentError,
   saveMenuDocument,
 } from "@/lib/mock/menu-document";
+import {
+  deleteMenuPhoto,
+  fileToMenuPhoto,
+  MAX_MENU_PHOTO_BYTES,
+  MIN_MENU_PHOTO_HEIGHT,
+  MIN_MENU_PHOTO_WIDTH,
+  menuPhotoFileError,
+  menuPhotoRefs,
+  saveMenuPhoto,
+} from "@/lib/mock/menu-photos";
+import { useMenuPhotos } from "@/lib/use-menu-photos";
 import { ActivateButton } from "./activate-button";
 import { EditorItemRow } from "./editor-item-row";
 import { CloseIcon, PhotoIcon, UploadIcon } from "./icons";
-import { MenuPhotoDialog } from "./menu-photo-dialog";
 
 const TAG_OPTIONS: { value: "" | MenuTag; label: string }[] = [
   { value: "", label: "None" },
@@ -78,11 +87,9 @@ export function MenuRow({
   onPatchButtons,
   onPatchMenu,
   menuItemLimit,
-  aiAllowance,
-  planName,
   highlight,
 }: {
-  /** Slug of the page being edited; the uploaded whole menu is stored per slug. */
+  /** Slug of the page being edited; the menu file and photos are stored per slug. */
   slug: string;
   businessType: BusinessType;
   config: PageConfig;
@@ -90,29 +97,12 @@ export function MenuRow({
   onPatchMenu: (menu: MenuConfig) => void;
   /** Plan menu-item limit (`null` = unlimited); from lib/mock/plans.ts. */
   menuItemLimit: number | null;
-  /** Plan AI dish photo allowance; from lib/mock/plans.ts. */
-  aiAllowance: AiImageAllowance;
-  planName: string;
   highlight: string | null;
 }) {
   const menu = config.menu;
-
-  // MOCK ONLY, replaced in Stage 4: the AI photo ledger lives in localStorage,
-  // so it is read after mount (the server render and hydration show no count).
-  const [usage, setUsage] = useState<AiImageUsage | null>(null);
-  const refreshUsage = useCallback(() => {
-    setUsage(readAiImageUsage(aiAllowance));
-  }, [aiAllowance]);
-  useEffect(() => {
-    refreshUsage();
-  }, [refreshUsage]);
-  const [photoTarget, setPhotoTarget] = useState<{
-    category: number;
-    item: number;
-  } | null>(null);
-  const photoItem = photoTarget
-    ? (menu.categories[photoTarget.category]?.items[photoTarget.item] ?? null)
-    : null;
+  // MOCK ONLY, replaced in Stage 4: the dish photos live in IndexedDB, so they
+  // are read after mount (the server render and hydration show no photo).
+  const photos = useMenuPhotos(slug, menuPhotoRefs(menu));
   const namedCount = namedMenuItemCount(menu);
   const atItemLimit = menuItemLimit !== null && namedCount >= menuItemLimit;
   const overLimit = menuItemLimit !== null && namedCount > menuItemLimit;
@@ -237,13 +227,9 @@ export function MenuRow({
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-[12px] text-ink-muted">
-            Items {namedCount} / {limitLabel(menuItemLimit)}
+            Items {namedCount}
+            {menuItemLimit !== null ? ` / ${limitLabel(menuItemLimit)}` : ""}
             {menu.document ? " · Uploaded menu" : ""}
-            {usage
-              ? ` · AI photos ${usage.remaining} / ${usage.limit} left${
-                  usage.period === "lifetime" ? " (trial)" : ""
-                }`
-              : ""}
           </p>
           {overLimit ? (
             <p className="text-[12px] font-medium text-red-700">
@@ -448,12 +434,15 @@ export function MenuRow({
               {category.items.map((item, itemIndex) => (
                 <MenuItemEditor
                   key={itemIndex}
+                  slug={slug}
                   item={item}
-                  onAddPhoto={() =>
-                    setPhotoTarget({ category: categoryIndex, item: itemIndex })
+                  photoSrc={
+                    isValidMenuImage(item.image)
+                      ? photos[item.image.key]
+                      : undefined
                   }
-                  onRemovePhoto={() =>
-                    setItemImage(categoryIndex, itemIndex, null)
+                  onImage={(image) =>
+                    setItemImage(categoryIndex, itemIndex, image)
                   }
                   onChange={(patch) =>
                     updateCategory(categoryIndex, {
@@ -503,45 +492,79 @@ export function MenuRow({
         )}
       </div>
 
-      <MenuPhotoDialog
-        open={photoTarget !== null && photoItem !== null}
-        itemName={photoItem?.name ?? ""}
-        itemDetails={photoItem?.details ?? ""}
-        currentImage={photoItem?.image ?? null}
-        allowance={aiAllowance}
-        usage={usage}
-        planName={planName}
-        onUsageChange={refreshUsage}
-        onApply={(image) => {
-          if (photoTarget) {
-            setItemImage(photoTarget.category, photoTarget.item, image);
-          }
-          setPhotoTarget(null);
-        }}
-        onClose={() => setPhotoTarget(null)}
-      />
     </EditorItemRow>
   );
 }
 
 /** One menu item: name + price always, the rest behind "Add details (optional)". */
 function MenuItemEditor({
+  slug,
   item,
+  photoSrc,
   onChange,
   onRemove,
-  onAddPhoto,
-  onRemovePhoto,
+  onImage,
 }: {
+  /** Slug of the page being edited; photos are stored per slug. */
+  slug: string;
   item: MenuItem;
+  /** Data URL of the saved photo, read back from the browser store. */
+  photoSrc: string | undefined;
   onChange: (patch: Partial<MenuItem>) => void;
   onRemove: () => void;
-  onAddPhoto: () => void;
-  onRemovePhoto: () => void;
+  onImage: (image: MenuImage | null) => void;
 }) {
   // Shown after "Add photo" is pressed on an unnamed item; hides once named.
   const [nameHint, setNameHint] = useState(false);
   const hasName = item.name.trim().length > 0;
   const image = isValidMenuImage(item.image) ? item.image : null;
+  const photoInputId = useId();
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  // The photo just picked, so it shows before the read-back from storage.
+  const [pickedSrc, setPickedSrc] = useState<string | null>(null);
+  const previewSrc = image ? (pickedSrc ?? photoSrc ?? null) : null;
+
+  async function handlePhotoFile(file: File) {
+    if (!hasName) {
+      setNameHint(true);
+      return;
+    }
+    const problem = menuPhotoFileError(file);
+    if (problem) {
+      setPhotoError(problem);
+      return;
+    }
+    setNameHint(false);
+    setPhotoError(null);
+    setPhotoBusy(true);
+    try {
+      const photo = await fileToMenuPhoto(file);
+      if (!(await saveMenuPhoto(slug, photo.image.key, photo.src))) {
+        setPhotoError(
+          "This photo could not be stored in the browser. Try a smaller one.",
+        );
+        return;
+      }
+      setPickedSrc(photo.src);
+      onImage(photo.image);
+    } catch (error) {
+      setPhotoError(
+        error instanceof Error
+          ? error.message
+          : "That photo could not be read. Try another one.",
+      );
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
+
+  async function removePhoto() {
+    if (image) await deleteMenuPhoto(slug, image.key);
+    setPickedSrc(null);
+    setPhotoError(null);
+    onImage(null);
+  }
   // A saved item with any detail opens expanded; a fresh one stays collapsed.
   const [detailsOpen, setDetailsOpen] = useState(
     () => Boolean(item.details || item.tag || item.sold_out),
@@ -576,40 +599,61 @@ function MenuItemEditor({
         </button>
       </div>
 
-      <div className="mt-3 flex items-center gap-3">
-        <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-control border border-black/10 bg-surface-muted text-ink-muted">
-          {image ? (
-            <MenuPhoto image={image} name={item.name} />
+      <div className="mt-3 flex items-start gap-3">
+        <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-control border border-black/10 bg-surface-muted text-ink-muted">
+          {image && previewSrc ? (
+            <MenuPhoto src={previewSrc} name={item.name} />
           ) : (
             <PhotoIcon size={20} />
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              if (!hasName) {
-                setNameHint(true);
-                return;
-              }
-              setNameHint(false);
-              onAddPhoto();
-            }}
-            className="inline-flex h-9 items-center rounded-control border border-black/15 bg-white px-3 text-[13px] font-medium text-ink hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
-          >
-            {image ? "Change photo" : "Add photo"}
-          </button>
-          {image ? (
-            <button
-              type="button"
-              onClick={onRemovePhoto}
-              className="inline-flex h-9 items-center rounded-control px-2 text-[13px] font-medium text-red-700 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              id={photoInputId}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="sr-only"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) void handlePhotoFile(file);
+              }}
+            />
+            <label
+              htmlFor={photoInputId}
+              className={`inline-flex h-9 items-center rounded-control border border-black/15 bg-white px-3 text-[13px] font-medium text-ink hover:bg-surface-muted focus-within:ring-2 focus-within:ring-brand-blue ${
+                photoBusy ? "pointer-events-none opacity-60" : "cursor-pointer"
+              }`}
             >
-              Remove photo
-            </button>
-          ) : null}
+              {photoBusy
+                ? "Adding photo…"
+                : image
+                  ? "Change photo"
+                  : "Add photo"}
+            </label>
+            {image ? (
+              <button
+                type="button"
+                onClick={() => void removePhoto()}
+                className="inline-flex h-9 items-center rounded-control px-2 text-[13px] font-medium text-red-700 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
+              >
+                Remove photo
+              </button>
+            ) : null}
+          </div>
+          <p className="mt-1 text-[12px] text-ink-muted">
+            Optional. JPG, PNG or WebP, at least {MIN_MENU_PHOTO_WIDTH} ×{" "}
+            {MIN_MENU_PHOTO_HEIGHT} pixels, up to{" "}
+            {Math.round(MAX_MENU_PHOTO_BYTES / (1024 * 1024))} MB.
+          </p>
         </div>
       </div>
+      {photoError ? (
+        <p role="alert" className="mt-2 text-[12px] text-red-700">
+          {photoError}
+        </p>
+      ) : null}
       {nameHint && !hasName ? (
         <p role="alert" className="mt-2 text-[12px] text-red-700">
           Enter an item name first, so the photo matches the dish.

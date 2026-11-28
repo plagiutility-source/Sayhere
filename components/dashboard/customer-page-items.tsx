@@ -55,7 +55,6 @@ import {
   wifiSsidError,
 } from "@/lib/validation/page-config";
 import { MAX_CUSTOM_LINK_LABEL_LENGTH } from "@/lib/customer-page";
-import type { AiImageAllowance } from "@/lib/mock/plans";
 import { useLoyaltyState } from "@/lib/use-loyalty";
 import { EditorItemRow, type ItemBadge } from "./editor-item-row";
 import { LoyaltyIcon } from "./icons";
@@ -285,8 +284,6 @@ export function ButtonsSection({
   onPatchButtons,
   onPatchMenu,
   menuItemLimit,
-  aiAllowance,
-  planName,
   loyaltyIncluded,
   loyaltyOn,
   onToggleLoyalty,
@@ -300,9 +297,6 @@ export function ButtonsSection({
   onPatchMenu: (menu: MenuConfig) => void;
   /** Plan menu-item limit (`null` = unlimited); from lib/mock/plans.ts. */
   menuItemLimit: number | null;
-  /** Plan AI dish photo allowance; from lib/mock/plans.ts. */
-  aiAllowance: AiImageAllowance;
-  planName: string;
   /** The plan includes loyalty; plans without it hide the row entirely. */
   loyaltyIncluded: boolean;
   loyaltyOn: boolean;
@@ -391,8 +385,6 @@ export function ButtonsSection({
           onPatchButtons={onPatchButtons}
           onPatchMenu={onPatchMenu}
           menuItemLimit={menuItemLimit}
-          aiAllowance={aiAllowance}
-          planName={planName}
           highlight={highlight}
         />
 

@@ -474,8 +474,12 @@ function EditorForLocation({
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <p className="text-[12px] text-ink-muted">
-            Menu items {menuItems} / {limitLabel(plan.page.menu_items)} · Link
-            buttons {draftConfig.buttons.custom_links.length} / {MAX_CUSTOM_LINKS}
+            Menu items {menuItems}
+            {plan.page.menu_items !== null
+              ? ` / ${limitLabel(plan.page.menu_items)}`
+              : ""}{" "}
+            · Link buttons {draftConfig.buttons.custom_links.length} /{" "}
+            {MAX_CUSTOM_LINKS}
           </p>
           {saveBlocked ? (
             <button
@@ -534,8 +538,6 @@ function EditorForLocation({
               onPatchButtons={patchButtons}
               onPatchMenu={patchMenu}
               menuItemLimit={plan.page.menu_items}
-              aiAllowance={plan.page.ai_images}
-              planName={plan.name}
               loyaltyIncluded={supportsLoyalty(plan.id)}
               loyaltyOn={draftConfig.loyalty?.on ?? true}
               onToggleLoyalty={patchLoyalty}

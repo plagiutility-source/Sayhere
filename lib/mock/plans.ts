@@ -26,25 +26,14 @@ export type PlanPrice = {
   amount_minor: number | null;
 };
 
-/**
- * AI dish photo allowance (AI_MENU_PHOTOS.md). ALWAYS a number, never null:
- * every image costs real money, so there is no "unlimited" tier. `period` says
- * when it resets:
- * `lifetime` = a one-time trial that never refills (Free), `month` = refills
- * every billing cycle (paid plans).
- */
-export type AiImageAllowance = {
-  limit: number;
-  period: "lifetime" | "month";
-};
-
 export type PlanPageLimits = {
-  /** Menu item limit, or null for unlimited within the security hard cap. */
+  /**
+   * Menu items per location. `null` = no plan limit; the 300-per-location hard
+   * cap in security-and-reliability.md 4C still applies.
+   */
   menu_items: number | null;
   /** Custom link limit; null = no plan limit on every plan. */
   custom_links: number | null;
-  /** AI-generated dish photos (see AiImageAllowance). */
-  ai_images: AiImageAllowance;
 };
 
 export type Plan = {
@@ -96,9 +85,9 @@ export const plans: Record<PlanId, Plan> = {
     self_serve: false,
     loyalty: true,
     page: {
-      menu_items: 10,
+      // No menu-item limit on any plan (2026-11-28).
+      menu_items: null,
       custom_links: null,
-      ai_images: { limit: 3, period: "lifetime" },
     },
   },
   starter: {
@@ -112,9 +101,8 @@ export const plans: Record<PlanId, Plan> = {
     self_serve: true,
     loyalty: true,
     page: {
-      menu_items: 60,
+      menu_items: null,
       custom_links: null,
-      ai_images: { limit: 15, period: "month" },
     },
   },
 };
@@ -194,9 +182,3 @@ export function limitLabel(value: number | null): string {
   return value === null ? "Unlimited" : groupIndian(value);
 }
 
-/** "3 one-time" / "15 per month" for plan cards and the editor. */
-export function aiImageAllowanceLabel(allowance: AiImageAllowance): string {
-  return allowance.period === "lifetime"
-    ? `${allowance.limit} (one-time trial)`
-    : `${allowance.limit} per month`;
-}

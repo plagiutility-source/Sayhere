@@ -142,25 +142,27 @@ export function isReviewDestinationShown(
 }
 
 /**
- * Menu photo reference (AI_MENU_PHOTOS.md). The key is a server-generated
- * random id, never a URL, so an owner can never point the page at an outside
- * image (security 4C: no hotlinking). `variant` picks the Stage 1 placeholder
- * drawing and is ignored once real images are stored in R2.
+ * Menu photo reference. The key is a random id we generate, never a URL, so an
+ * owner can never point the page at an outside image (security 4C: no
+ * hotlinking). `width`/`height` are the stored pixel size, bounded so a
+ * tampered record can never ask the page to reserve an absurd box.
  */
-export const MENU_IMAGE_VARIANTS = 3;
 export const MENU_IMAGE_KEY_PATTERN = /^[a-z0-9-]{8,40}$/;
+export const MAX_MENU_IMAGE_SIDE = 10_000;
 
 export function isValidMenuImage(value: unknown): value is MenuImage {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const image = value as Record<string, unknown>;
+  const side = (input: unknown): boolean =>
+    typeof input === "number" &&
+    Number.isInteger(input) &&
+    input > 0 &&
+    input <= MAX_MENU_IMAGE_SIDE;
   return (
     typeof image.key === "string" &&
     MENU_IMAGE_KEY_PATTERN.test(image.key) &&
-    typeof image.variant === "number" &&
-    Number.isInteger(image.variant) &&
-    image.variant >= 0 &&
-    image.variant < MENU_IMAGE_VARIANTS &&
-    image.ai === true
+    side(image.width) &&
+    side(image.height)
   );
 }
 

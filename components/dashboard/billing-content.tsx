@@ -29,7 +29,6 @@ import { getDashboardMock } from "@/lib/mock/dashboard";
 import type { DemoScenario } from "@/lib/mock/demo";
 import { useMockBusiness } from "@/lib/use-business";
 import {
-  aiImageAllowanceLabel,
   formatInrPaise,
   limitLabel,
   planOrder,
@@ -388,14 +387,6 @@ export function BillingContent({ demo }: { demo: DemoScenario }) {
                   <div className="flex justify-between gap-3">
                     <dt className="text-ink-muted">Monthly scans</dt>
                     <dd>{limitLabel(row.monthly_scans)}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-ink-muted">Menu items</dt>
-                    <dd>{limitLabel(row.page.menu_items)}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-ink-muted">AI dish photos</dt>
-                    <dd>{aiImageAllowanceLabel(row.page.ai_images)}</dd>
                   </div>
                 </dl>
 

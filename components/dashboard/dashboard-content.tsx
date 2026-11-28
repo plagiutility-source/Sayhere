@@ -81,8 +81,7 @@ function FreePlanBanner({ demo }: { demo: DemoScenario }) {
           You are on the Free plan
         </p>
         <p className="mt-xs text-[12px] leading-relaxed text-ink-muted">
-          Upgrade to Starter for unlimited scans, more menu items and AI dish
-          photos.
+          Upgrade to Starter for unlimited scans.
         </p>
       </div>
       <Link

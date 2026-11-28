@@ -73,16 +73,16 @@ export type ReviewDestination = {
 };
 
 /**
- * An approved AI-generated dish photo (AI_MENU_PHOTOS.md). Only OUR reference
- * is stored, never an owner-supplied URL: `key` names a file we generated and
- * stored ourselves (Stage 4: a random Cloudflare R2 object key; Stage 1 mock:
- * a random id with a drawn placeholder picked by `variant`). `ai` is always
- * true and drives the "AI-generated" label shown to customers.
+ * An owner-uploaded dish photo. Optional on every item. Only OUR reference is
+ * stored, never an owner-supplied URL: `key` names a file we stored ourselves
+ * (Stage 4: a random Cloudflare R2 object key; Stage 1 mock: a random id in
+ * IndexedDB, `lib/mock/menu-photos.ts`). `width`/`height` are the stored pixel
+ * size, so the page can reserve the right space before the photo loads.
  */
 export type MenuImage = {
   key: string;
-  variant: number;
-  ai: true;
+  width: number;
+  height: number;
 };
 
 export type MenuItem = {
@@ -718,8 +718,8 @@ export function emptyPageConfig(): PageConfig {
 }
 
 /**
- * The `over-limit` scenario: 65 named menu items, left over after a downgrade
- * to Starter (limit 60, lib/mock/plans.ts) — nothing was deleted (rules 11.5).
+ * The `over-limit` scenario: a 65-item menu, once left over after a downgrade.
+ * No plan limits menu items now (2026-11-28), so it simply shows the full list.
  */
 function overLimitConfig(): PageConfig {
   const names = ["Starters", "Mains", "Breads", "Desserts", "Drinks"];

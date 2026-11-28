@@ -738,7 +738,7 @@ function CompletionScreen({
         </p>
         <p className="mt-xs text-[12px] leading-relaxed text-ink-muted">
           Free includes your review page and QR code. Upgrade to Starter for
-          more scans, menu items and AI dish photos whenever you are ready.
+          more scans whenever you are ready.
         </p>
       </div>
 
