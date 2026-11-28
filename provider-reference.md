@@ -217,7 +217,7 @@ async function generateReviewText(prompt: string): Promise<string> {
     });
     return text;
   } catch (err) {
-    // Fallback per business-rules.md section 6
+    // Fallback: Gemini when Groq errors or times out
     const { text } = await generateText({
       model: google(process.env.GEMINI_MODEL ?? "gemini-1.5-flash"),
       prompt,
@@ -318,7 +318,7 @@ being implemented against and set `CASHFREE_API_VERSION` to match.
 
 ---
 
-## Google Business Profile API (Auto-Reply to Reviews)
+## Google Business Profile API
 
 **Read `google-approval.md` first.** It is the single source of truth for approvals, consent screen,
 verification, demo video, privacy wording and the connection-flow rules. Summary:
@@ -347,7 +347,7 @@ for (const review of reviews) {
     await postReplyToGoogle(businessId, review.id, replyText);
   }
 }
-// On invalid_grant / unrecoverable 401-403: mark needs_reconnect, pause auto-reply, email once.
+// On invalid_grant / unrecoverable 401-403: mark needs_reconnect, stop posting replies, email once.
 ```
 Confirm the current review-list and reply endpoint paths and API version in Google's docs at build time.
 
@@ -368,8 +368,7 @@ API access application, consent screen setup, domain verification, demo video, v
 ```json
 {
   "crons": [
-    { "path": "/api/cron/weekly-report", "schedule": "0 9 * * 1" },
-    { "path": "/api/cron/auto-reply", "schedule": "0 10 * * *" }
+    { "path": "/api/cron/weekly-report", "schedule": "0 9 * * 1" }
   ]
 }
 ```

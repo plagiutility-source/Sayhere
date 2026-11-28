@@ -24,7 +24,7 @@ const channels = [
     label: "Phone",
     value: site.supportPhone,
     href: `tel:${site.supportPhone.replace(/[^+\d]/g, "")}`,
-    note: "Our team also calls owners who ask us to set up Google auto-reply.",
+    note: "Urgent account or billing questions; our team can call you back.",
   },
 ];
 

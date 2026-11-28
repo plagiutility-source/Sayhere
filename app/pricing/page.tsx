@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ButtonLink } from "@/components/button";
 import { Footer } from "@/components/footer";
+import { PlanInclusionList } from "@/components/plan-inclusions";
 import { Navbar } from "@/components/navbar";
 import { Section } from "@/components/section";
 import {
@@ -13,11 +14,13 @@ import {
   type Plan,
 } from "@/lib/mock/plans";
 import { publicNavLinks, site } from "@/lib/mock/site";
+import { regionLabel } from "@/lib/pricing/region";
+import { resolveRequestRegion } from "@/lib/pricing/request-region";
 
 export const metadata: Metadata = {
   title: "Pricing — Syehere",
   description:
-    "Syehere plan prices in INR: Free and Starter, with locations, monthly scans, loyalty and Google auto-reply availability.",
+    "Syehere plan prices: ₹ in India and $ for international customers. Free and Starter both include Google reviews, private feedback, AI review drafts, a live menu, social links, UPI and Wi-Fi. Loyalty is coming soon.",
 };
 
 /** Only self-serve plans go through checkout; the rest use contact wording. */
@@ -31,18 +34,23 @@ function ctaFor(plan: Plan): { label: string; href: string } {
 /** One line that says what the paid tier adds, beyond the review product. */
 function planSummary(plan: Plan): string | null {
   switch (plan.id) {
+    case "free":
+      return "The complete guest page and review funnel, free forever.";
     case "starter":
-      return "Higher limits for your review funnel, customer page and analytics.";
+      return "Everything in Free, with unlimited scans and higher limits.";
     default:
       return null;
   }
 }
 
-function included(value: boolean): string {
-  return value ? "Yes" : "No";
-}
+export default async function PricingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ country?: string }>;
+}) {
+  const { country } = await searchParams;
+  const region = await resolveRequestRegion(country);
 
-export default function PricingPage() {
   return (
     <>
       <Navbar
@@ -61,10 +69,15 @@ export default function PricingPage() {
               Plans and pricing
             </h1>
             <p className="mt-lg text-[16px] leading-relaxed text-ink-muted">
-              Prices are in INR and match what our payment provider charges.
-              Every plan includes the review funnel, the customer page and the
-              dashboard. Both plans include loyalty and Google review
-              auto-reply.
+              Prices are shown in the currency for your region — ₹ in India, $
+              everywhere else — and match what our payment provider charges.
+              Both plans include the full guest product: Google reviews with
+              private feedback, AI review drafts, the live digital menu, social
+              links, UPI payments and Wi-Fi sharing. Starter adds unlimited
+              scans and higher limits. Loyalty is coming soon.
+            </p>
+            <p className="mt-sm text-[12px] text-ink-muted">
+              Showing prices for {regionLabel(region)}.
             </p>
           </div>
         </Section>
@@ -82,7 +95,7 @@ export default function PricingPage() {
                 >
                   <h2 className="text-[15px] font-medium">{plan.name}</h2>
                   <p className="mt-md text-[24px] font-medium">
-                    {planPriceLabel(plan)}
+                    {planPriceLabel(plan, region)}
                   </p>
                   {summary ? (
                     <p className="mt-sm text-[12px] leading-relaxed text-ink-muted">
@@ -90,7 +103,12 @@ export default function PricingPage() {
                     </p>
                   ) : null}
 
-                  <dl className="mt-lg grid flex-1 gap-sm text-[13px]">
+                  <PlanInclusionList
+                    planId={plan.id}
+                    className="mt-lg flex-1 content-start"
+                  />
+
+                  <dl className="mt-lg grid gap-sm border-t border-black/10 pt-lg text-[13px]">
                     <div className="flex justify-between gap-md">
                       <dt className="text-ink-muted">Locations</dt>
                       <dd>{limitLabel(plan.locations)}</dd>
@@ -100,12 +118,8 @@ export default function PricingPage() {
                       <dd>{limitLabel(plan.monthly_scans)}</dd>
                     </div>
                     <div className="flex justify-between gap-md">
-                      <dt className="text-ink-muted">Loyalty</dt>
-                      <dd>{included(plan.loyalty)}</dd>
-                    </div>
-                    <div className="flex justify-between gap-md">
-                      <dt className="text-ink-muted">Google auto-reply</dt>
-                      <dd>{plan.google_auto_reply ? "Yes" : "No"}</dd>
+                      <dt className="text-ink-muted">Menu items</dt>
+                      <dd>{limitLabel(plan.page.menu_items)}</dd>
                     </div>
                     <div className="flex justify-between gap-md">
                       <dt className="text-ink-muted">AI dish photos</dt>
@@ -113,20 +127,27 @@ export default function PricingPage() {
                     </div>
                     <div className="flex justify-between gap-md">
                       <dt className="text-ink-muted">Billing cycle</dt>
-                      <dd>{plan.price_inr_paise === null ? "—" : "Monthly"}</dd>
+                      <dd>
+                        {plan.id === "free" ||
+                        plan.prices[region].amount_minor === null
+                          ? "—"
+                          : "Monthly"}
+                      </dd>
                     </div>
                   </dl>
 
                   {plan.id === "starter" ? (
                     <p className="mt-md text-[12px] leading-relaxed text-ink-muted">
-                      Starter includes loyalty and Google review auto-reply,
-                      with higher limits than Free.
+                      Same features as Free — the difference is the limits:
+                      unlimited scans, 60 menu items and 15 AI dish photos a
+                      month.
                     </p>
                   ) : null}
 
                   {plan.id === "free" ? (
                     <p className="mt-md text-[12px] leading-relaxed text-ink-muted">
-                      ₹0 — no payment needed. Questions before you start?{" "}
+                      {planPriceLabel(plan, region)} — no payment needed.
+                      Questions before you start?{" "}
                       <Link
                         href="/contact"
                         className="text-ink underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
@@ -153,8 +174,9 @@ export default function PricingPage() {
           </div>
 
           <p className="mt-sm text-[12px] leading-relaxed text-ink-muted">
-            Free keeps its current feature set until its pricing is confirmed
-            separately.
+            Feature lists are identical on both plans; only the limits change.
+            Prices and limits are set per region and are never converted
+            between currencies.
           </p>
 
           <div className="mt-2xl grid gap-lg text-[13px] leading-relaxed text-ink-muted">
@@ -163,12 +185,19 @@ export default function PricingPage() {
               billed monthly in advance and renew automatically until cancelled.
             </p>
             <p>
-              <strong className="text-ink">Currency and taxes:</strong> Indian
-              customers are billed in ₹ via Cashfree. Paid-plan billing for
-              international customers is not yet available; they may sign up and
-              use the Free tier only until a second payment provider is added for
-              global/USD billing. Applicable taxes (GST, VAT, sales tax) will be
-              added where legally required once international billing is live.
+              <strong className="text-ink">Currency and taxes:</strong> customers
+              in India are billed in ₹. Prices for the United States and United
+              Kingdom, and for every other country, are shown in $. USD billing
+              is not live yet, so international customers can use Free and{" "}
+              <Link
+                href="/contact"
+                className="text-ink underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
+              >
+                contact us
+              </Link>{" "}
+              for a paid plan until it is. Applicable taxes (GST, VAT, sales
+              tax) will be added where legally required once international
+              billing is live.
             </p>
             <p>
               Free is free forever and does not need a payment.

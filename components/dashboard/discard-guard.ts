@@ -3,9 +3,9 @@
 /**
  * The shared "Discard changes?" navigation guard (PRD.md 5.4 and 5.5.2):
  * blocks tab close (beforeunload) and in-app same-origin link clicks while a
- * form has unsaved edits. Extracted from the settings plumbing in 1F T7 so the
- * Auto-reply request form uses exactly the same behaviour. Stage 4 can switch
- * this to router events once navigation is real.
+ * form has unsaved edits. Extracted from the settings plumbing in 1F T7 so every
+ * form uses exactly the same behaviour. Stage 4 can switch this to router
+ * events once navigation is real.
  */
 
 import { useEffect } from "react";

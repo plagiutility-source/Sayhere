@@ -58,12 +58,13 @@ export default function PaymentPolicyPage() {
 
       <LegalSection id="currency-and-taxes" heading="6. Currency & Taxes">
         <p>
-          Indian customers are billed in ₹ via Cashfree. Paid-plan billing for
-          international customers is not yet available; they may sign up and use
-          the Free tier only until a second payment provider (e.g. Stripe) is
-          added for global/USD billing. Applicable taxes (GST, VAT, sales tax)
-          will be added where legally required once international billing is
-          live.
+          Prices are shown in the currency for your region: ₹ for customers in
+          India, and $ for the United States, the United Kingdom and every other
+          country. Indian payments are collected in ₹ through our payment
+          partner. USD payments are not yet available, so international
+          customers can use the Free plan and contact us for a paid plan until
+          USD billing goes live. Applicable taxes (GST, VAT, sales tax) will be
+          added where legally required.
         </p>
       </LegalSection>
     </LegalPage>

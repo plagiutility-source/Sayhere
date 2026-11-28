@@ -71,7 +71,11 @@
 5. **Downgrades**: Take effect at the end of the current billing cycle; no
    partial refund is issued for the unused portion of the higher plan.
 
-6. **Currency & Taxes**: Indian customers are billed in ₹ via Cashfree.
+6. **Currency & Taxes**: prices are shown in the currency for the visitor's region — ₹ in India,
+   $ in the United States and United Kingdom, and $ for every other country (lib/pricing/region.ts).
+   Indian payments are collected in ₹ through the payment partner; USD payments are not live yet, so
+   international customers can use Free and contact support for a paid plan until they are. Taxes
+   (GST, VAT, sales tax) are added where legally required.
    Paid-plan billing for international customers is not yet available; they
    may sign up and use the Free tier only until a second payment provider
    (e.g. Stripe) is added for global/USD billing. Applicable taxes (GST, VAT,

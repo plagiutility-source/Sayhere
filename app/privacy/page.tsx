@@ -82,14 +82,8 @@ export default function PrivacyPolicyPage() {
             numbers.
           </li>
           <li>
-            Auto-reply setup request (only if you ask us to set it up): your
-            name, business name, business type, the email linked to your Google
-            Business Profile, and your phone number. We use it only to contact
-            you and set up auto-reply.
-          </li>
-          <li>
-            Settings and usage: auto-reply settings and templates, feedback you
-            view, scan counts, and audit logs of important actions.
+            Settings and usage: the settings you save, feedback you view, scan
+            counts, and audit logs of important actions.
           </li>
           <li>Google connection (only if you connect it): see section 4.</li>
         </ul>

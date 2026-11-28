@@ -4,6 +4,7 @@ import { Card } from "@/components/card";
 import { Footer } from "@/components/footer";
 import { Logo } from "@/components/logo";
 import { Navbar } from "@/components/navbar";
+import { PlanInclusionList } from "@/components/plan-inclusions";
 import { Section } from "@/components/section";
 import {
   limitLabel,
@@ -13,6 +14,7 @@ import {
   type Plan,
 } from "@/lib/mock/plans";
 import { site } from "@/lib/mock/site";
+import { resolveRequestRegion } from "@/lib/pricing/request-region";
 
 const navLinks = [
   { label: "How it works", href: "#how-it-works" },
@@ -53,10 +55,6 @@ const features = [
     body: "Any customer can reach you and our team directly through a private form, while the problem is still fixable.",
   },
   {
-    title: "Google review auto-reply",
-    body: "New reviews get a reply drafted and posted for you, 24 to 48 hours after they arrive. Included on every plan.",
-  },
-  {
     title: "Your own customer page",
     body: "Optionally add a menu, hours, Wi-Fi, call and directions buttons under the review block, and switch any of them off later.",
   },
@@ -79,7 +77,14 @@ function planCta(plan: Plan): { label: string; href: string } {
   return { label: "Get started", href: "/signup" };
 }
 
-export default function HomePage() {
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ country?: string }>;
+}) {
+  const { country } = await searchParams;
+  const region = await resolveRequestRegion(country);
+
   return (
     <>
       <Navbar
@@ -197,7 +202,7 @@ export default function HomePage() {
         <Section
           id="pricing"
           title="Simple pricing"
-          subtitle="Every plan includes the review funnel, the customer page and the dashboard. Both plans include loyalty and Google auto-reply."
+          subtitle="Both plans include the full guest page — Google reviews with private feedback, AI review drafts, a live menu, social links, UPI and Wi-Fi. Starter adds unlimited scans. Loyalty is coming soon."
         >
           <div className="grid gap-md sm:grid-cols-2">
             {planOrder.map((id) => {
@@ -210,9 +215,14 @@ export default function HomePage() {
                 >
                   <h3 className="text-[15px] font-medium">{plan.name}</h3>
                   <p className="mt-md text-[24px] font-medium">
-                    {planPriceLabel(plan)}
+                    {planPriceLabel(plan, region)}
                   </p>
-                  <dl className="mt-lg grid flex-1 gap-sm text-[13px]">
+                  <PlanInclusionList
+                    planId={plan.id}
+                    showDescriptions={false}
+                    className="mt-lg flex-1 content-start"
+                  />
+                  <dl className="mt-lg grid gap-sm border-t border-black/10 pt-lg text-[13px]">
                     <div className="flex justify-between gap-md">
                       <dt className="text-ink-muted">Locations</dt>
                       <dd>{limitLabel(plan.locations)}</dd>
@@ -222,12 +232,8 @@ export default function HomePage() {
                       <dd>{limitLabel(plan.monthly_scans)}</dd>
                     </div>
                     <div className="flex justify-between gap-md">
-                      <dt className="text-ink-muted">Loyalty</dt>
-                      <dd>{plan.loyalty ? "Yes" : "No"}</dd>
-                    </div>
-                    <div className="flex justify-between gap-md">
-                      <dt className="text-ink-muted">Google auto-reply</dt>
-                      <dd>{plan.google_auto_reply ? "Yes" : "No"}</dd>
+                      <dt className="text-ink-muted">Menu items</dt>
+                      <dd>{limitLabel(plan.page.menu_items)}</dd>
                     </div>
                   </dl>
                   <div className="mt-xl">
@@ -245,8 +251,8 @@ export default function HomePage() {
             })}
           </div>
           <p className="mt-lg text-[13px] text-ink-muted">
-            Prices are in INR and match what our payment provider charges.
-            Every plan includes one location.
+            Prices are shown in ₹ in India and $ everywhere else, and match what
+            our payment provider charges. Every plan includes one location.
           </p>
         </Section>
 

@@ -105,6 +105,11 @@ function NavList({
                     ) : null}
                     <IconCmp size={18} />
                     <span className="hidden xl:inline">{label}</span>
+                    {item.badge ? (
+                      <span className="hidden rounded-pill bg-white/15 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-[0.05em] text-white/80 xl:inline">
+                        {item.badge}
+                      </span>
+                    ) : null}
                   </Link>
                 </li>
               );
@@ -188,9 +193,8 @@ function ScanLimitBanner({
       className="mb-6 flex flex-col gap-2 rounded-card border border-red-200 bg-red-50 p-xl sm:flex-row sm:items-center sm:justify-between print:hidden"
     >
       <p className="text-[13px] text-ink">
-        Scan limit reached. Your QR page, auto-replies and weekly reports are
-        paused until {formatLongDate(resetAt)}. Upgrade to turn everything back
-        on now.
+        Scan limit reached. Your QR page and weekly reports are paused until{" "}
+        {formatLongDate(resetAt)}. Upgrade to turn everything back on now.
       </p>
       <Link
         href={withDemo("/billing", demo)}

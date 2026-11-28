@@ -38,6 +38,7 @@ import {
   type Plan,
   type PlanId,
 } from "@/lib/mock/plans";
+import { PlanInclusionList } from "@/components/plan-inclusions";
 import { Modal } from "./modal";
 import { PlanWidget } from "./plan-widget";
 import { ReauthDialog } from "./reauth-dialog";
@@ -70,7 +71,7 @@ type PlanAction = "current" | "upgrade" | "downgrade" | "contact";
 function planAction(plan: Plan, current: PlanId): PlanAction {
   if (plan.id === current) return "current";
   if (!plan.self_serve) {
-    return plan.price_inr_paise === null ? "contact" : "downgrade";
+    return plan.prices.in.amount_minor === null ? "contact" : "downgrade";
   }
   return planRank[plan.id] > planRank[current] ? "upgrade" : "downgrade";
 }
@@ -374,7 +375,12 @@ export function BillingContent({ demo }: { demo: DemoScenario }) {
                 <p className="mt-2 text-[20px] font-medium text-ink">
                   {planPriceLabel(row)}
                 </p>
-                <dl className="mt-4 grid flex-1 gap-2 text-[12px]">
+                <PlanInclusionList
+                  planId={row.id}
+                  showDescriptions={false}
+                  className="mt-4 flex-1 content-start"
+                />
+                <dl className="mt-4 grid gap-2 border-t border-black/10 pt-4 text-[12px]">
                   <div className="flex justify-between gap-3">
                     <dt className="text-ink-muted">Locations</dt>
                     <dd>{limitLabel(row.locations)}</dd>
@@ -382,14 +388,6 @@ export function BillingContent({ demo }: { demo: DemoScenario }) {
                   <div className="flex justify-between gap-3">
                     <dt className="text-ink-muted">Monthly scans</dt>
                     <dd>{limitLabel(row.monthly_scans)}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-ink-muted">Loyalty</dt>
-                    <dd>{row.loyalty ? "Yes" : "No"}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-ink-muted">Google auto-reply</dt>
-                    <dd>{row.google_auto_reply ? "Yes" : "No"}</dd>
                   </div>
                   <div className="flex justify-between gap-3">
                     <dt className="text-ink-muted">Menu items</dt>

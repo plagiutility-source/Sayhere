@@ -20,8 +20,7 @@ For customer data, the business owner decides why it is collected; we process it
 - Business details: business name, type, tagline, logo, brand colours, location names, Google review link, social links, and the content you add to your customer page (menu, prices, offers, hours, contact details, Wi-Fi details).
 - Category and onboarding proof: your locked business category (`food`, `hotel` or `general`), the category name you typed to confirm it, business address, city, PIN code, business phone, and a proof number by category (FSSAI licence for food; number of rooms plus GSTIN or a local trade/tourism licence for hotel; optional GSTIN for other businesses). These are format-checked; we do not claim a number is government-verified.
 - Billing: plan, subscription status and payment references. Card and UPI details are handled by Cashfree; we never see or store full card numbers.
-- Auto-reply setup request (only if you ask us to set it up): your name, business name, business type, the email linked to your Google Business Profile, and your phone number. We use it only to contact you and set up auto-reply.
-- Settings and usage: auto-reply settings and templates, feedback you view, scan counts, and audit logs of important actions.
+- Settings and usage: the settings you save, feedback you view, scan counts, and audit logs of important actions.
 - Google connection (only if you connect it): see section 4.
 
 **From customers of a business**

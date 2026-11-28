@@ -27,7 +27,7 @@ export const CATEGORY_CARDS: Record<BusinessCategory, CategoryCard> = {
     gets: [
       "Google review QR and customer page",
       "Feedback inbox",
-      "Loyalty",
+      "Loyalty (coming soon)",
     ],
     doesNotGet: ["Hotel rooms"],
   },
@@ -39,7 +39,7 @@ export const CATEGORY_CARDS: Record<BusinessCategory, CategoryCard> = {
     gets: [
       "Google review QR and customer page",
       "Feedback inbox",
-      "Loyalty",
+      "Loyalty (coming soon)",
     ],
     doesNotGet: ["Restaurant tables"],
   },
@@ -52,7 +52,7 @@ export const CATEGORY_CARDS: Record<BusinessCategory, CategoryCard> = {
       "Google review QR and customer page",
       "Feedback inbox",
       "Analytics",
-      "Loyalty",
+      "Loyalty (coming soon)",
     ],
     doesNotGet: ["Hotel rooms", "Staff screens"],
   },

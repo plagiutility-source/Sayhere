@@ -16,11 +16,6 @@
  *   cancel-finalized            — cancellation finalized: the plan ends on the cycle date
  *   past-due                    — failed renewal inside the grace period (business-rules 4)
  *   page_custom_hidden          — admin hid the custom page (editor banner)
- *   auto-reply-pending          — auto-reply request waiting for support (T7)
- *   auto-reply-contacted        — support has contacted the owner (T7)
- *   auto-reply-on               — auto-reply live for the business (T7)
- *   auto-reply-paused           — auto-reply live but scans are at the plan limit (T7)
- *   auto-reply-closed           — old request closed; a new one can be sent (T7)
  */
 
 export const demoScenarios = [
@@ -37,11 +32,6 @@ export const demoScenarios = [
   "cancel-finalized",
   "past-due",
   "page_custom_hidden",
-  "auto-reply-pending",
-  "auto-reply-contacted",
-  "auto-reply-on",
-  "auto-reply-paused",
-  "auto-reply-closed",
 ] as const;
 
 export type DemoScenario = (typeof demoScenarios)[number];

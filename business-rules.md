@@ -5,25 +5,31 @@ to this spec — do not infer different behavior.
 
 ## 1. Plan Limits
 
-| Plan | Price (INR) | Locations | Monthly Scans | Loyalty | Table/room ordering | CRM | Google review auto-reply |
-|---|---|---|---|---|---|---|---|
-| Free | ₹0 | 1 | 10 | Yes | Yes | No | Yes |
-| Starter | ₹199 | 1 | 1,000 | No | No | No | No |
-| Pro | ₹299 | 1 | 10,000 | Yes | Café, restaurant, hotel | Salon, gym, retail, other | No |
-| Growth | ₹499 | 1 | 25,000 | Yes | Café, restaurant, hotel | Salon, gym, retail, other | Yes |
-| Enterprise | Custom | Unlimited | Unlimited | Yes | Yes | Yes | Yes |
+| Plan | Price (INR) | Locations | Monthly Scans | Loyalty | Table/room ordering | CRM |
+|---|---|---|---|---|---|---|
+| Free | ₹0 | 1 | 10 | Yes | Yes | No |
+| Starter | ₹199 | 1 | Unlimited | No | No | No |
+| Pro | ₹299 | 1 | 10,000 | Yes | Café, restaurant, hotel | Salon, gym, retail, other |
+| Growth | ₹499 | 1 | 25,000 | Yes | Café, restaurant, hotel | Salon, gym, retail, other |
+| Enterprise | Custom | Unlimited | Unlimited | Yes | Yes | Yes |
 
 - Only Enterprise can have more than 1 location. Free, Starter, Pro and Growth are all 1 location.
-- The auto-reply column is the plan's `google_auto_reply` flag in the `plans` setting (true/false).
+- **2026-11-27:** Starter scans are unlimited (`monthly_scans: null`). Free keeps its 10-scan cap.
+- **2026-11-28: Loyalty is coming soon.** It is built but not enabled on any plan: the sidebar shows a
+  "Soon" pill, `/loyalty` shows the coming-soon panel, and `LOYALTY_COMING_SOON` in `lib/plan-features.ts`
+  is the single switch. The Loyalty column above is the launch-day target.
 - The **loyalty** column is `plans.<plan>.loyalty`. The **ordering** column is `plans.<plan>.table_ordering` plus the
   category gate in `lib/category/ordering.ts` (café, restaurant and hotel only). The **CRM** column is the plan's `crm`
   limits plus the type gate in `lib/crm/access.ts` (salon, gym, retail and other only). Unknown or missing values fail
   closed, and `lib/plan-features.ts` is the one helper every surface uses.
-- **Starter (₹199) is the review product only:** review funnel, customer page, feedback, analytics and locations, with
-  no loyalty, ordering, CRM or Google auto-reply. **Pro (₹299)** adds loyalty plus the one category feature that fits the
-  locked business category (ordering for café/restaurant/hotel, CRM for the other types). **Growth (₹499)** includes both
-  category features and auto-reply. **Enterprise** includes everything.
-- Free's feature flags stay as they are until the Free plan is decided separately (owner follow-up).
+- **2026-11-28: Free and Starter include the same features.** The one list is `lib/plan-inclusions.ts`,
+  rendered by `components/plan-inclusions.tsx` on `/`, `/pricing` and the dashboard plan comparison:
+  Google reviews with private feedback, AI review drafts, the live digital menu with one-tap "Sold out",
+  social and web links, UPI payments, guest Wi-Fi sharing, and the loyalty card (badged "Coming soon").
+  The plans differ only in the limits in this section.
+- **Historical ladder (not shipped):** Pro adds loyalty plus the one category feature that fits the
+  locked business category (ordering for café/restaurant/hotel, CRM for the other types); Growth
+  includes both; Enterprise includes everything. Free and Starter get no ordering, CRM or extra locations.
 - **Adding a location:** the "Add location" route checks `locations_used < plans.<plan>.locations` on the server, using the
   plan from the session and `getPlans()` (never from the request). Over the limit returns 403 with "Extra locations are
   available on the Enterprise plan". The UI button is disabled for the same case (PRD.md section 5).
@@ -68,7 +74,7 @@ setting (admin `/admin/plans`).
     scan for that page in the last 30 minutes, the dedupe window in security-and-reliability.md section 3) is
     allowed to complete the flow even if their scan was the last one. Only brand-new visitors see the unavailable page.
   - **The owner's dashboard stays fully open** (feedback, analytics, billing). It shows a red banner: "Scan limit
-    reached. Your QR page, auto-replies and weekly reports are paused until {scan_reset_at}. Upgrade to turn
+    reached. Your QR page and weekly reports are paused until {scan_reset_at}. Upgrade to turn
     everything back on now."
   - **One email per cycle** ("Scan limit reached", email template 12), guarded by `scan_limit_notified_at`.
   - **Upgrade restores service instantly.** `scans_used` is kept and compared with the new, higher limit
@@ -76,9 +82,8 @@ setting (admin `/admin/plans`).
   - **Admin can reset or extend.** An admin can reset `scans_used` to 0 for one business (for example after a
     bot attack). It needs a reason and is written to `audit_logs` (admin-spec.md).
   - **Everything pauses, not only the customer page.** While the limit is reached, the daily cron also skips this business
-    for Google auto-reply and the weekly email report (no replies are posted, no report is sent). The customer side,
-    auto-reply and weekly report all resume on their own after the reset or an upgrade. Auto-reply then
-    picks up reviews that still have no reply; weekly reports missed during the pause are not sent later.
+    for the weekly email report (no report is sent). The customer side and the weekly report resume on their own after
+    the reset or an upgrade. Weekly reports missed during the pause are not sent later.
   - **Still working while paused:** only the owner's dashboard and billing (so they can read feedback, upgrade and pay)
     and account emails (payment, plan, security, scan-limit). Nothing else runs.
 
@@ -227,55 +232,6 @@ Because a finalized cancellation moves the owner to Free (5.4), most data simply
   (security-and-reliability.md section 7). Retention never delays a deletion.
 - Not decided: whether long-inactive Free accounts are ever purged. Nothing here deletes them.
 
-## 6. Google Review Auto-Reply Timing
-- **v1 activation is through support, not self-serve (PRD.md 5.4.3).** The owner sends a request form; an admin contacts
-  them, completes the Google link and marks the request Active. `businesses.auto_reply_enabled` defaults to 0 and is set to 1
-  ONLY by that admin action (audit-logged). The cron processes a business only when ALL are true: plan flag
-  `google_auto_reply = true`, `auto_reply_enabled = 1`, Google connection healthy, location mapped, scan limit not reached.
-- **Request rules:** only plans with `google_auto_reply = true` can send a request (Starter and Pro get 403 and see "Please
-  upgrade your plan"). One open request (`pending` or `contacted`) per business; a second submit returns a friendly "You already have a
-  request in progress". Max 3 submits per hour per business. Statuses: `pending`, `contacted`, `active`, `closed`.
-  Admin marking `active` for a business whose plan has no auto-reply is refused.
-- **Contact and connect (decided):** our team contacts the owner by email or phone call within 48 hours of the request
-  (`contact_method` = `email` or `phone` is recorded). The owner signs in to Google themselves during that contact. The
-  **Connect Google** button is shown only while the request is `contacted` and the plan still includes auto-reply.
-- **Plan gate:** auto-reply runs only for plans with `google_auto_reply = true` (Free, Growth, Enterprise).
-  Starter and Pro do not get it.
-  - The daily cron skips any business whose current plan has the flag off, even if `auto_reply_enabled = 1`.
-  - Any route that turns auto-reply on or saves templates returns 403 for a plan without the flag.
-    The check reads the plan from the server (session + `getPlans()`), never from the request.
-  - Upgrading to Growth unlocks it instantly (section 2). The owner then connects Google and turns the
-    switch on; it is not auto-enabled.
-  - Moving to Starter or Pro (downgrade at cycle end, section 3) pauses auto-reply. Stored templates and the
-    Google connection are kept, so it resumes if the owner upgrades again. Send one email when it is paused.
-  - Free keeps it, so a Growth to Free move changes nothing here.
-- **Scan-limit pause:** the cron also skips any business that has reached its scan limit (section 1), even on a plan
-  that includes auto-reply. It resumes after the reset or an upgrade.
-- Replies are NOT posted immediately when a new Google review is detected.
-- Minimum delay: 24 hours from when the review was posted.
-- A scheduled job checks for reviews older than 24 hours with no reply yet,
-  generates a reply, and posts it via the Google Business Profile API.
-- Cron cadence note: Vercel's free (Hobby) tier limits cron jobs to once per
-  day. A once-daily check is sufficient here — it still respects the 24-hour
-  minimum delay, replies just land sometime within the 24-48 hour window
-  instead of exactly at 24 hours. If tighter timing is needed later, upgrade
-  to a Vercel Pro plan or trigger the job externally (e.g. a free cron
-  service like cron-job.org calling a protected API route).
-- Reply generation: try Groq first; if it errors or times out, fall back to
-  Gemini so a reply is never silently skipped.
-- Reply tone by rating:
-  - 5★ / 4★: enthusiastic thanks
-  - 3★: acknowledgment + commitment to improve
-  - 2★ / 1★: apology + invitation to contact directly (not another public plea)
-- (Later, PRD.md 5.4.3A; not in v1) Owner can disable auto-reply per business, or edit the reply templates. In v1 only an admin turns it on or off.
-- If Google rejects the token (`invalid_grant`, or a 401/403 a refresh cannot fix): set `google_connection_status = 'needs_reconnect'`,
-  skip that business in the cron, show the dashboard banner and send ONE email (`google_reconnect_notified_at`). Resume after the owner reconnects.
-- Only locations mapped via `review_pages.gbp_location_name` are processed; unmapped locations are skipped.
-- (Later, not in v1) Per rating group (4-5 star, 3 star, 1-2 star) the owner chooses `AI-written` or `My template`
-  (PRD.md 5.4.3). In `My template` mode the placeholders are filled and posted with no AI call.
-  If a template is empty or invalid at post time, fall back to AI for that reply so no review
-  is skipped.
-
 ## 7. Password Reset
 - Standard "forgot password" email flow via Firebase Auth.
 - Reset link expires after a reasonable window (Firebase default is fine, ~1 hour).
@@ -416,6 +372,9 @@ Spec: PRD.md section 5.5. Rules that must be built exactly:
 ---
 
 ## 12. Loyalty Program (stamp card + rewards)
+**Status (2026-11-28): coming soon** — built but switched off on every plan until after launch.
+The rules below are binding from launch day.
+
 Spec: PRD.md section 5.7. Code: `lib/loyalty/rules.ts` (the ONE place these rules live). Rules that must be built exactly:
 
 1. **Optional, per business.** A business has at most one program (`loyalty_programs`). The customer page shows the

@@ -1,6 +1,5 @@
 import type { ComponentType } from "react";
 import type { BusinessType } from "@/lib/brand/tokens";
-import { supportsLoyalty } from "@/lib/plan-features";
 import type { PlanId } from "@/lib/mock/plans";
 import {
   AnalyticsIcon,
@@ -24,6 +23,8 @@ export type DashboardNavItem = {
   icon: DashboardIconComponent;
   /** Optional gate; an item without one is always shown. */
   requires?: (businessType: BusinessType, planId: PlanId) => boolean;
+  /** Optional status pill, e.g. "Soon" for a feature that ships after launch. */
+  badge?: string;
 };
 
 export type DashboardNavGroup = {
@@ -41,12 +42,9 @@ export const dashboardNav: readonly DashboardNavGroup[] = [
       { label: "Analytics", href: "/analytics", icon: AnalyticsIcon },
       { label: "Locations", href: "/locations", icon: LocationIcon },
       { label: "Customer page", href: "/customer-page", icon: PageIcon },
-      {
-        label: "Loyalty",
-        href: "/loyalty",
-        icon: LoyaltyIcon,
-        requires: (_businessType, planId) => supportsLoyalty(planId),
-      },
+      // Loyalty is built but not live yet (2026-11-28): it shows as "Soon" for
+      // every plan and /loyalty renders the coming-soon panel.
+      { label: "Loyalty", href: "/loyalty", icon: LoyaltyIcon, badge: "Soon" },
     ],
   },
   {

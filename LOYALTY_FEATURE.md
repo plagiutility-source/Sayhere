@@ -1,5 +1,11 @@
 # LOYALTY FEATURE: ONE FILE (instructions + loop prompt + all code)
 
+> **STATUS (2026-11-28): COMING SOON.** The loyalty program is built but NOT live on any plan; it
+> ships after product launch. The sidebar shows **Loyalty** with a "Soon" pill, `/loyalty` renders
+> the coming-soon panel, and the customer page shows no loyalty tile. The single switch is
+> `LOYALTY_COMING_SOON` in `lib/plan-features.ts` (set it to `false` to turn the feature on). The
+> instructions below are kept as the record of how it was built for that day.
+
 This single file contains everything to add the loyalty program (stamp card + rewards)
 to the Review-SaaS / Syehere repo:
   PART 1  what it is and how to apply it (you read this)

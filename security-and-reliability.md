@@ -251,7 +251,6 @@ metadata. All other uploads go through the app and must stay well under 4.5 MB.
 | Customer feedback text | 1000 characters |
 | Customer name / contact fields, if collected | 100 characters; email 254 characters |
 | Google review URL, each social link | 2048 characters |
-| Auto-reply template (each) | 1000 characters, only `{{reviewer_name}}` and `{{business_name}}` placeholders allowed |
 | Tagline | 120 characters |
 | Social link (each) | 2048 characters, https only, per-platform host allowlist (PRD.md 5.5.4) |
 | Cancellation reason | 1000 characters |
@@ -408,29 +407,6 @@ the public on OUR domain. That makes it a phishing, XSS and abuse surface. These
 - An owner cannot read or write another business's `page_config` (tenant-isolation test extended to
   every page endpoint).
 - After account deletion, no logo or QR files remain in storage.
-
----
-
-## 4D. Auto-reply Setup Request Form (owner-supplied personal data)
-
-- Authenticated owners only; `business_id` from the session, never from the body. Strict zod schema with exactly the five fields
-  (owner name, business name, business type from the allowlist, Google account email, phone). The business
-  type allowlist is `cafe`, `restaurant`, `hotel`, `salon`, `gym`, `retail`, `other`. Unknown fields return 400.
-- Limits: name 80, business name 100, email 254, phone 7 to 15 digits with optional leading `+`. Text is trimmed, stored as
-  untrusted, escaped everywhere it is shown (admin page and emails).
-- Plan gate on the server: a plan without `google_auto_reply` gets 403 on the form page and on submit.
-- One open request per business; max 3 submits per hour per business; honeypot field, silently discarded.
-- The **Connect Google** route works only for the logged-in owner, only while their request is `contacted`, and only on a plan with `google_auto_reply`. It uses the OAuth rules in google-approval.md (single-use `state`, scope check).
-- Only admins can read `auto_reply_requests` across businesses; an owner sees only their own row's status. `admin_note` is never
-  returned to owners.
-
-**Acceptance tests**
-- A Starter owner opening the form page or posting to it gets 403.
-- A Free or Pro owner submitting twice gets one request and a friendly "already in progress" message.
-- An extra field, an unknown business type, a bad email or a 6-digit phone is rejected with 400.
-- A request naming another business's id in the body is ignored; the row belongs to the logged-in business.
-- An owner cookie cannot activate, close or list requests.
-- Connect Google is refused while the request is `pending`, `active` or `closed`, and for a Starter plan.
 
 ---
 
@@ -724,7 +700,14 @@ it costs, who is paying, and whether payment really happened.
   action. There is no client-callable route that sets `businesses.plan` or `subscriptions.plan`.
 - **Discounts/coupons:** none in v1. If added later, the code is validated, applied and
   marked used on the server, with a usage limit per code, and it must be added to this section first.
-- **Currency:** only INR through Cashfree for now (PRD.md section 2). Never accept a currency from the client.
+- **Region and currency:** the price a visitor is shown is chosen from a server-resolved billing
+  region (`lib/pricing/region.ts`), never from a country, currency, cookie, query parameter or body
+  the client controls. India is INR; the United States and United Kingdom, and the rest of the
+  world, are USD at two different amounts. Each region's amount is stored on its own — never
+  computed from another region with an FX rate. The region is resolved again at checkout and copied
+  onto the `payment_attempts` row, so the amount charged always equals the amount displayed. An
+  unknown country (no geo header, Tor) falls back to India. Charging is still INR-only through
+  Cashfree (PRD.md section 2); USD is display-only until a second provider exists.
 
 **Acceptance tests (agent must write and run these)**
 - Send checkout with an extra `amount: 1` field: rejected with 400, nothing created.
@@ -736,6 +719,9 @@ it costs, who is paying, and whether payment really happened.
   attempt becomes `amount_mismatch`, plan unchanged.
 - Replay a valid webhook: plan and period change once.
 - Search the front-end bundle and API responses for a hardcoded price: none found.
+- Request `/pricing` with `cf-ipcountry: IN`, `US`, `GB`, `FR` and `JP`: India shows ₹, US and GB
+  show the higher $, every other country the lower $, and no query parameter or cookie changes the
+  price in production.
 
 ---
 

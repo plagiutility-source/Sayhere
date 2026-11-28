@@ -2,9 +2,8 @@
 
 /**
  * `/settings` (PRD.md 5.4). One page with tabs: 1 Business profile, 2
- * Appearance, 3 Auto-reply (T7) and 5 Account & security; the Google-connection
- * tab (4) stays hidden in v1. T6 built the tabs and the shared plumbing, T7
- * added Auto-reply.
+ * Appearance and 5 Account & security; the Google-connection tab (4) stays
+ * hidden in v1. T6 built the tabs and the shared plumbing.
  *
  * The plumbing owns: the URL-driven tab bar (`?tab=`), the per-tab
  * "Discard changes?" guard (tab changes, in-app links and tab close),
@@ -18,7 +17,6 @@ import { useSearchParams } from "next/navigation";
 import { getDashboardMock } from "@/lib/mock/dashboard";
 import type { DemoScenario } from "@/lib/mock/demo";
 import { useMockSettings } from "@/lib/use-business";
-import { AutoReplyTab } from "./auto-reply";
 import { useDiscardGuard } from "./discard-guard";
 import { SectionError } from "./section-error";
 import {
@@ -31,7 +29,6 @@ import {
 const TABS = [
   { id: "profile", label: "Business profile", errorLabel: "your business profile" },
   { id: "appearance", label: "Appearance", errorLabel: "your brand colours" },
-  { id: "auto-reply", label: "Auto-reply", errorLabel: "your auto-reply settings" },
   { id: "security", label: "Account & security", errorLabel: "your account settings" },
 ] as const;
 
@@ -62,16 +59,12 @@ export function SettingsContent({ demo }: { demo: DemoScenario }) {
   }, []);
 
   // "Discard changes?" guard (PRD 5.4): tab switches, any in-app link and tab
-  // close, shared with the Auto-reply request form (1F T7).
+  // close.
   useDiscardGuard(dirty);
 
   if (deleted) return <AccountDeletedScreen businessName={settings.name} />;
 
   const activeTab = TABS.find((tab) => tab.id === active) ?? TABS[0];
-  // business-rules.md 1: everything pauses while the scan limit is reached.
-  const atScanLimit =
-    mock.status.scan_limit !== null &&
-    mock.status.scans_used >= mock.status.scan_limit;
 
   return (
     <div>
@@ -129,12 +122,6 @@ export function SettingsContent({ demo }: { demo: DemoScenario }) {
             onDirtyChange={handleDirtyChange}
             onSaved={handleSaved}
           />
-        ) : active === "auto-reply" ? (
-          <AutoReplyTab
-            scenario={demo}
-            plan={mock.plan}
-            atScanLimit={atScanLimit}
-          />
         ) : (
           <AccountSecurityTab
             scenario={demo}
@@ -189,7 +176,7 @@ function AccountDeletedScreen({ businessName }: { businessName: string }) {
 
 /** Skeleton loading for the active tab (`?demo=loading`, PRD 5.4). */
 function SettingsSkeleton({ tab }: { tab: TabId }) {
-  const rows = tab === "security" || tab === "auto-reply" ? 3 : 4;
+  const rows = tab === "security" ? 3 : 4;
   return (
     <div className="rounded-card border border-black/10 bg-white p-5 shadow-soft">
       <div className="h-4 w-40 animate-pulse rounded bg-surface-muted" />

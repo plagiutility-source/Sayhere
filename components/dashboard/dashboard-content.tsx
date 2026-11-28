@@ -15,7 +15,6 @@ import {
 import { getDashboardMock, MOCK_NOW } from "@/lib/mock/dashboard";
 import { withDemo, type DemoScenario } from "@/lib/mock/demo";
 import { useMockBusiness } from "@/lib/use-business";
-import { AutoReplyCard } from "./auto-reply";
 import { ShareQrPlaceholder } from "./empty-state";
 import { DownloadIcon, PlusIcon } from "./icons";
 import { ManagerInbox } from "./manager-inbox";
@@ -82,7 +81,7 @@ function FreePlanBanner({ demo }: { demo: DemoScenario }) {
           You are on the Free plan
         </p>
         <p className="mt-xs text-[12px] leading-relaxed text-ink-muted">
-          Upgrade to Starter for more monthly scans, menu items and AI dish
+          Upgrade to Starter for unlimited scans, more menu items and AI dish
           photos.
         </p>
       </div>
@@ -253,8 +252,6 @@ export function DashboardContent({ demo }: { demo: DemoScenario }) {
             )}
           </div>
 
-          {/* Auto-reply entry point (PRD.md 5.4.3). */}
-          <AutoReplyCard scenario={demo} plan={mock.plan} />
         </>
       )}
     </div>

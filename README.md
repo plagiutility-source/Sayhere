@@ -1,7 +1,7 @@
 # Syehere
 
-A review funnel, customer page and loyalty card for local businesses. This is the **Stage 1
-frontend**: every screen works against browser mock data. There is no database, auth backend, AI
+A review funnel and customer page for local businesses, with a loyalty card coming soon. This is
+the **Stage 1 frontend**: every screen works against browser mock data. There is no database, auth backend, AI
 provider or payment gateway yet.
 
 Every business has one locked category — Restaurant & Café (`food`), Hotel (`hotel`) or Other
@@ -21,8 +21,8 @@ npm run dev
 ```
 
 Open <http://localhost:3000>. The dashboard is at `/dashboard`; the sidebar links to Feedback,
-Analytics, Locations, the customer page, Loyalty, Billing and Settings. Starter is the same
-product as Free with higher limits.
+Analytics, Locations, the customer page, Billing and Settings, plus **Loyalty** marked "Soon"
+(coming after launch). Starter is the same product as Free with higher limits.
 
 Production build:
 
@@ -47,7 +47,7 @@ dashboard URL:
 | `long-name` | Long business name and email overflow |
 | `over-limit` | 65 menu items after a downgrade to Starter |
 | `cancel-pending` / `cancel-finalized` / `past-due` | Billing lifecycle states |
-| `page_custom_hidden` / `auto-reply-*` | Admin-hide and auto-reply request states |
+| `page_custom_hidden` | Admin hid the custom page (editor banner) |
 
 Loyalty and AI-photo credits each have their own `syehere.mock.*` keys. To reset, clear site data
 for `localhost:3000` (or just that key) and reload.
@@ -68,7 +68,7 @@ A happy customer reviews on Google, and the page editor can add up to six more r
 ## Routes
 
 - `/customer-page` — public-page editor, including whole-menu upload and AI photo mock
-- `/loyalty` — stamp card, rewards, staff and members
+- `/loyalty` — coming-soon panel; the stamp card, rewards, staff and members screens ship after launch
 - `/billing` — Syehere subscription (mock checkout and cancellation)
 - `/r/[slug]` — public review/customer page (try `/r/cafe01`)
 - `/dashboard`, `/feedback`, `/analytics`, `/locations`, `/settings`

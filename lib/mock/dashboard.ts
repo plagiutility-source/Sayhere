@@ -282,9 +282,7 @@ function scansInLastDays(days: number): number {
 /**
  * Plan per scenario: the plan scenarios pick their own plan; every other
  * scenario keeps the mock café on Starter. `over-limit` is Starter *after a
- * downgrade* — a page with more menu items than the Starter limit (T4). The
- * `auto-reply-*` scenarios run on Free, the remaining plan that includes
- * auto-reply (T7).
+ * downgrade* — a page with more menu items than the Starter limit (T4).
  */
 export function planForScenario(scenario: DemoScenario): PlanId {
   // A mock upgrade on /billing (lib/mock/billing.ts) wins over the scenario's
@@ -294,12 +292,6 @@ export function planForScenario(scenario: DemoScenario): PlanId {
   switch (scenario) {
     case "free":
       return "free";
-    case "auto-reply-pending":
-    case "auto-reply-contacted":
-    case "auto-reply-on":
-    case "auto-reply-paused":
-    case "auto-reply-closed":
-      return "free";
     default:
       return "starter";
   }
@@ -307,9 +299,8 @@ export function planForScenario(scenario: DemoScenario): PlanId {
 
 /**
  * The mock business's plan + cycle counts. Scans used is the (deterministic)
- * count over the last 30 days, kept just under the plan limit; the `limit` and
- * `auto-reply-paused` scenarios push it to the limit so the banner and paused
- * state can be seen.
+ * count over the last 30 days, kept just under the plan limit; the `limit`
+ * scenario pushes it to the limit so the banner and paused state can be seen.
  */
 function buildStatus(
   scenario: DemoScenario,
@@ -321,7 +312,7 @@ function buildStatus(
   const usedLast30 = scans.filter(
     (s) => new Date(s.created_at).getTime() >= cutoff,
   ).length;
-  const atLimit = scenario === "limit" || scenario === "auto-reply-paused";
+  const atLimit = scenario === "limit";
   const scansUsed =
     scanLimit === null ? usedLast30 : atLimit ? scanLimit : Math.min(scanLimit - 1, usedLast30);
 

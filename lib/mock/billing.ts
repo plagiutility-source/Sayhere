@@ -102,7 +102,7 @@ function payment(
   return {
     id,
     plan: planId,
-    amount_paise: plans[planId].price_inr_paise ?? 0,
+    amount_paise: plans[planId].prices.in.amount_minor ?? 0,
     currency: "INR",
     status,
     created_at,

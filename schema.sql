@@ -40,8 +40,6 @@ CREATE TABLE businesses (
   google_connection_status TEXT NOT NULL DEFAULT 'not_connected', -- not_connected, connected, needs_reconnect (google-approval.md section 10)
   google_connected_at TEXT,
   google_reconnect_notified_at TEXT,    -- so the owner gets ONE reconnect email, not one per cron run
-  auto_reply_enabled INTEGER NOT NULL DEFAULT 0,   -- v1: set to 1 ONLY by an admin marking an auto_reply_requests row active (PRD.md 5.4.3)
-  auto_reply_templates TEXT,            -- JSON: {positive|neutral|negative: {mode: ai|custom, text}}; see PRD.md 5.4.3
   social_links TEXT,                    -- JSON with allowlisted keys only: instagram, facebook, youtube, x, website, each stored as {"on": true, "url": "..."}; edited on the Customer page, see PRD.md 5.5.4 and 5.5.13
   plan TEXT NOT NULL DEFAULT 'free',    -- free, starter, pro, enterprise
   status TEXT NOT NULL DEFAULT 'active',-- active, past_due, suspended, cancelled
@@ -84,7 +82,7 @@ CREATE TABLE review_pages (
   slug TEXT UNIQUE NOT NULL,            -- exactly 6 lowercase alphanumerics, ^[a-z0-9]{6}$ (security-and-reliability.md 4B item 8); permanent, never regenerated in place
   location_name TEXT,
   google_review_url TEXT,               -- per-location override; falls back to businesses.google_review_url if null
-  gbp_location_name TEXT,               -- Business Profile location resource name mapped to this location for auto-reply; UNIQUE across businesses (see index below)
+  gbp_location_name TEXT,               -- Business Profile location resource name mapped to this location; UNIQUE across businesses (see index below)
   qr_code_url TEXT,
   is_active INTEGER NOT NULL DEFAULT 1,
   deactivated_at TEXT,                  -- set when switched off after a paid plan ends; drives the retention purge (business-rules.md 5B)
@@ -255,32 +253,6 @@ CREATE INDEX idx_cancellation_requests_business_id ON cancellation_requests(busi
 CREATE INDEX idx_cancellation_requests_status ON cancellation_requests(status);
 
 -- ============================================================
--- AUTO-REPLY SETUP REQUESTS (v1: owner asks support to set up Google review auto-reply; PRD.md 5.4.3)
--- ============================================================
-CREATE TABLE auto_reply_requests (
-  id TEXT PRIMARY KEY,
-  business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
-  owner_name TEXT NOT NULL,             -- 2 to 80 chars
-  business_name TEXT NOT NULL,          -- 2 to 100 chars
-  business_type TEXT NOT NULL,          -- cafe, restaurant, hotel, salon, gym, retail, other (allowlist)
-  google_account_email TEXT NOT NULL,   -- the email the Google Business Profile was created with, max 254
-  phone TEXT NOT NULL,                  -- 7 to 15 digits, optional leading +
-  status TEXT NOT NULL DEFAULT 'pending', -- pending, contacted, active, closed
-  contact_method TEXT,                  -- email or phone: how support reached the owner (set when marked contacted)
-  contacted_at TEXT,
-  decided_at TEXT,
-  decided_by TEXT,                      -- admin email
-  admin_note TEXT,                      -- internal only, max 1000 chars, never shown to the owner
-  created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-
-CREATE INDEX idx_auto_reply_requests_business_id ON auto_reply_requests(business_id);
-CREATE INDEX idx_auto_reply_requests_status ON auto_reply_requests(status);
--- Enforce one open request per business in code (and with this partial unique index):
-CREATE UNIQUE INDEX idx_auto_reply_requests_one_open ON auto_reply_requests(business_id) WHERE status IN ('pending', 'contacted');
-
--- ============================================================
 -- REFUNDS (admin-issued only; see business-rules.md 5A)
 -- ============================================================
 -- No foreign keys on purpose: business and payment rows are deleted on account deletion,
@@ -334,8 +306,7 @@ CREATE TABLE system_settings (
 -- `page.ai_images` is {limit, period} and is NEVER null: every AI image costs real money, so there is no unlimited AI photo tier (period `lifetime` = one-time trial that never refills, `month` = refills each billing cycle; AI_MENU_PHOTOS.md). `null` for locations/monthly_scans (and for the other `page` limits) means unlimited within the hard security caps in security-and-reliability.md 4C. `self_serve: false` means the
 -- plan can never be bought through checkout (Free is assigned at signup; Enterprise
 -- is arranged manually by an admin).
--- `google_auto_reply` (boolean) gates Google review auto-reply: true on free, growth and enterprise;
--- false on starter and pro (business-rules.md section 6).
+-- `starter`'s `monthly_scans` is null = unlimited.
 -- `loyalty` and `table_ordering` (booleans) gate the loyalty card and table/room ordering; `crm` (limits or null)
 -- gates the CRM. Starter has all three off; Pro has loyalty plus the one category feature; Growth and Enterprise
 -- have everything (business-rules.md section 1). Enforced server-side, never read from the client.
@@ -343,7 +314,7 @@ CREATE TABLE system_settings (
 INSERT INTO system_settings (id, key, value) VALUES (
   'setting_plans',
   'plans',
-  '{"free":{"price_inr_paise":0,"locations":1,"monthly_scans":10,"self_serve":false,"google_auto_reply":true,"loyalty":true,"table_ordering":true,"page":{"menu_items":10,"custom_links":null,"ai_images":{"limit":3,"period":"lifetime"}},"crm":null},"starter":{"price_inr_paise":19900,"locations":1,"monthly_scans":1000,"self_serve":true,"google_auto_reply":false,"loyalty":false,"table_ordering":false,"page":{"menu_items":60,"custom_links":null,"ai_images":{"limit":15,"period":"month"}},"crm":null},"pro":{"price_inr_paise":29900,"locations":1,"monthly_scans":10000,"self_serve":true,"google_auto_reply":false,"loyalty":true,"table_ordering":true,"page":{"menu_items":150,"custom_links":null,"ai_images":{"limit":40,"period":"month"}},"crm":{"contacts":2000,"fields":12,"stages":6,"tags":15,"open_tasks":1000,"import_rows":5000}},"growth":{"price_inr_paise":49900,"locations":1,"monthly_scans":25000,"self_serve":true,"google_auto_reply":true,"loyalty":true,"table_ordering":true,"page":{"menu_items":200,"custom_links":null,"ai_images":{"limit":60,"period":"month"}},"crm":{"contacts":10000,"fields":20,"stages":8,"tags":30,"open_tasks":5000,"import_rows":10000}},"enterprise":{"price_inr_paise":null,"locations":null,"monthly_scans":null,"self_serve":false,"google_auto_reply":true,"loyalty":true,"table_ordering":true,"page":{"menu_items":null,"custom_links":null,"ai_images":{"limit":100,"period":"month"}},"crm":{"contacts":100000,"fields":30,"stages":8,"tags":50,"open_tasks":20000,"import_rows":10000}}}'
+  '{"free":{"price_inr_paise":0,"locations":1,"monthly_scans":10,"self_serve":false,"loyalty":true,"table_ordering":true,"page":{"menu_items":10,"custom_links":null,"ai_images":{"limit":3,"period":"lifetime"}},"crm":null},"starter":{"price_inr_paise":19900,"locations":1,"monthly_scans":null,"self_serve":true,"loyalty":false,"table_ordering":false,"page":{"menu_items":60,"custom_links":null,"ai_images":{"limit":15,"period":"month"}},"crm":null},"pro":{"price_inr_paise":29900,"locations":1,"monthly_scans":10000,"self_serve":true,"loyalty":true,"table_ordering":true,"page":{"menu_items":150,"custom_links":null,"ai_images":{"limit":40,"period":"month"}},"crm":{"contacts":2000,"fields":12,"stages":6,"tags":15,"open_tasks":1000,"import_rows":5000}},"growth":{"price_inr_paise":49900,"locations":1,"monthly_scans":25000,"self_serve":true,"loyalty":true,"table_ordering":true,"page":{"menu_items":200,"custom_links":null,"ai_images":{"limit":60,"period":"month"}},"crm":{"contacts":10000,"fields":20,"stages":8,"tags":30,"open_tasks":5000,"import_rows":10000}},"enterprise":{"price_inr_paise":null,"locations":null,"monthly_scans":null,"self_serve":false,"loyalty":true,"table_ordering":true,"page":{"menu_items":null,"custom_links":null,"ai_images":{"limit":100,"period":"month"}},"crm":{"contacts":100000,"fields":30,"stages":8,"tags":50,"open_tasks":20000,"import_rows":10000}}}'
 );
 
 -- SEED: global AI dish photo switches (AI_MENU_PHOTOS.md section 5). Read on EVERY

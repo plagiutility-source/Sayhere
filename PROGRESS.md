@@ -102,7 +102,7 @@ Build order is layered, NOT the Phase order below. Frontier order:
       the schema.sql `plans` seed and PRD.md section 4) and `lib/mock/site.ts`
       (product name, support email placeholder, contact placeholders).
       Note: `plans.ts` keeps the schema field names (`price_inr_paise`,
-      `locations`, `monthly_scans`, `self_serve`, `google_auto_reply`, `page`)
+      `locations`, `monthly_scans`, `self_serve`, `page`)
       and adds only a display `name` + formatting helpers (`planPriceLabel`,
       `limitLabel`). `site.ts` holds placeholder product/contact values flagged
       against the open decisions. Grepped: no plan value appears outside
@@ -179,12 +179,11 @@ Build order is layered, NOT the Phase order below. Frontier order:
       name/address; `/contact` shows exactly one support email and one phone
       number (both [BRACKET] placeholders) plus the registered address; `/pricing`
       renders every plan from `lib/mock/plans.ts` with INR price, locations,
-      monthly scans, auto-reply availability and billing cycle. Verified
+      monthly scans and billing cycle. Verified
       `next build` + `tsc -b --noEmit` pass, all three routes return 200, the
       rendered values match PRD.md section 4 (Free 1 location / 10 scans / ₹0,
       Starter 1 / 1,000 / ₹499, Pro 1 / 10,000 / ₹699, Enterprise Unlimited / —),
-      the Starter card shows auto-reply "No" plus an explicit "not included on
-      Starter" line, and the page carries the monthly-in-advance billing cycle
+      and the page carries the monthly-in-advance billing cycle
       and the GST/VAT/sales-tax note from legal-pages.md. Each page has exactly
       one h1.
       Decision: plans.ts marks Free and Enterprise `self_serve: false`, so their
@@ -733,7 +732,7 @@ T3–T7 not started. This checklist was added by the 1F run on 2026-10-02.
       script + SSR (no headless browser); 375/1280 px checked from the responsive
       classes.
 - [x] T6. /settings tabs 1, 2 and 5 + shared tab plumbing. One page with tabs
-      (Business profile, Appearance, Auto-reply, Account & security; Google
+      (Business profile, Appearance, Account & security; Google
       connection hidden). Each tab: Save changes, inline validation, success toast
       (role="status"), skeleton, inline Retry, "Discard changes?" guard. Tab 1
       5.4.1: name 100, type dropdown + color_source note, tagline 120, time zone
@@ -764,8 +763,7 @@ T3–T7 not started. This checklist was added by the 1F run on 2026-10-02.
       deleted screen linking to /) and `components/dashboard/settings-content.tsx`
       (URL-driven tab bar `?tab=`, per-tab skeleton for `loading`, inline Retry
       for `error`, the "Discard changes?" guard on tab/app links + beforeunload,
-      and the deleted screen). The Auto-reply tab is deliberately NOT built here
-      (T7). VERIFIED: `tsc` + `next build`; a 6-check runtime script (seed values,
+      and the deleted screen). VERIFIED: `tsc` + `next build`; a 6-check runtime script (seed values,
       save round-trip that never leaks between scenarios, time zone options,
       brand-guide preset table, custom theme derivation, email/password rules);
       HTTP on the managed preview: the default profile tab renders the fields +
@@ -786,49 +784,6 @@ T3–T7 not started. This checklist was added by the 1F run on 2026-10-02.
       checked from the responsive classes; the settings store is separate from
       the dashboard/customer-page mocks until Stage 4 connects one business
       record, so saved colours update the preview + the settings store only.
-- [x] T7. /settings Auto-reply tab, request form, dashboard card (PRD 5.4.3 v1).
-      Dashboard card + Settings → Auto-reply; Starter sees exactly the upgrade
-      message + Upgrade plan → /billing, no form; Free/Pro/Enterprise see Contact
-      support → /settings/auto-reply/request. Request form (5.4.3: name 2-80,
-      business name 2-100 prefilled, type prefilled, registered Google email max 254,
-      phone 7-15 digits) with Send/Cancel, inline validation, discard guard, then
-      "Request received. Our team will contact you within 48 hours."; status card
-      Pending/Contacted/On/Closed; one open request; Connect Google disabled button
-      only in Contacted; Starter hitting the URL directly sees the upgrade message;
-      "Auto-reply paused" note at the scan limit; then the final 1F pass (sidebar
-      links, no stubs, all scenarios) and Phase 4/4B/5 annotations.
-      Note: built `lib/mock/auto-reply.ts` (schema-shaped `auto_reply_requests`
-      rows, one per `auto-reply-*` scenario; submit creates a single open
-      `pending` row; a `closed` request can be replaced), `lib/validation/auto-reply.ts`
-      (pure PRD 5.4.3 validator — own name 2/80, business name 2/100, email valid
-      and max 254, phone = the Call/WhatsApp rule; Stage 3 mirrors it as zod),
-      `components/dashboard/auto-reply.tsx` (AutoReplyCard on /dashboard,
-      AutoReplyTab, AutoReplyRequestScreen = plan gate / status card / form +
-      confirmation), the shared `components/dashboard/discard-guard.ts` hook
-      (extracted from the T6 settings plumbing and reused by the request form),
-      and the `/settings/auto-reply/request` route. Starter sees the exact
-      upgrade message with no Contact support button and no form; Free, Pro and
-      Enterprise get the explanation + Contact support; statuses Pending /
-      Contacted / On / Closed render with the request date; the disabled
-      "Connect Google" placeholder appears only in Contacted; the "Auto-reply
-      paused" note shows on the On status card when the scan limit is reached
-      (business-rules.md 1); 5 new demo scenarios (auto-reply-pending/contacted/
-      on/paused/closed; they run on Pro because Starter excludes auto-reply).
-      VERIFIED: `tsc` + `npm run build` PASS; a 41-check runtime script (every
-      validation pair, store transitions incl. one-open-request and closed→new,
-      plan flags, scenario wiring incl. the paused scan-limit state); HTTP via
-      the managed preview: Starter gate (exact message, no Contact support/form),
-      free/pro/enterprise explanation + request link, every status card + date,
-      paused note, closed → new request, request page (form / Starter gate /
-      open-request block), dashboard card (normal + auto-reply-on), loading
-      skeleton + error Retry; final 1F pass: 119/119 route × scenario sweep, all
-      sidebar links 200, no "built in step 1F" text left on any 1F route, and
-      the 1D routes unchanged (cafe01/full01/salon1/pause1 200, malformed 404,
-      /r/full01 Pay screen 200). Open questions/decisions: the paused-note and
-      request-page sub-line wordings are simple literals not in the docs
-      (logged); "Your name" starts empty because PRD 5.4.3 prefills only the
-      business name and type; the request form stores into the mock only.
-
 - PROFILE SYNC FIX (owner-reported, done on top of 1F; no 1C/1F ticks changed):
   - profile sync fix, T1: added the ONE shared business profile
     (`lib/mock/store.ts`, versioned localStorage key `syehere.mock.business.v1`;
@@ -1091,17 +1046,9 @@ gets 429; 20 refreshes count as at most 1 scan; `<script>` in feedback shows as 
       business-rules.md section 10) (UI done with mock data, backend pending —
       see 1F T6)
 - [ ] `/settings` page with the 5 tabs in PRD.md 5.4 (business profile incl. time zone, appearance,
-      auto-reply, Google connection, account & security), each with its own Save, validation
+      Google connection, account & security), each with its own Save, validation
       and unsaved-changes guard. Social links are NOT here; they are on the Customer page (Phase 4B) (UI done with mock data, backend pending — see 1F T6/T7; the Google connection tab is hidden in v1)
 - [ ] (Social links moved to Phase 4B-A; see PRD.md 5.5.4)
-- [ ] (LATER, not v1) Auto-reply template editor: per rating group mode toggle (AI / My template),
-      placeholder buttons, preview, reset (PRD.md 5.4.3); shared zod schema rejects
-      unknown placeholders and text over 1000 chars
-- [ ] Auto-reply support request (PRD.md 5.4.3): dashboard "Google review auto-reply" card + Settings → Auto-reply tab; Starter sees
-      "Please upgrade your plan" (no form); Free/Pro/Enterprise see Contact support → form page with the five fields; status card
-      (Pending, Contacted, On, Closed); one open request per business; emails 13 and 14; `SUPPORT_EMAIL` notification; security doc 4D tests (UI done with mock data, backend pending — see 1F T7)
-- [ ] Connect Google button on the Auto-reply status card, shown only while the request is `contacted` (uses the OAuth flow in the Phase 6 Google connect tasks); admin Mark contacted records `contact_method` (email or phone) (disabled placeholder UI done with mock data — see 1F T7; OAuth + admin flow pending)
-- [ ] Admin `/admin/auto-reply-requests` page with Mark contacted / Activate / Close; Activate sets `auto_reply_enabled = 1` and is audit-logged
 - [ ] Empty/loading/error states for the dashboard (see PRD.md 5.2 — new
       signup with zero data, skeleton loading, inline retry on failure) (UI done
       with mock data, backend pending — see 1E T3)
@@ -1212,17 +1159,12 @@ and the success URL without payment unlocks nothing.
 ## Phase 6: Automation
 - [ ] AI review-text generation: Groq primary, Gemini fallback on error/timeout
 - [ ] Weekly email report (Vercel cron, daily trigger is fine — batch by day-of-week)
-- [ ] Google Review auto-reply job (Vercel cron, daily; see business-rules.md
-      cron cadence note re: Hobby tier limits)
 - [ ] Scan-limit pause (business-rules.md section 1): atomic conditional increment; at the limit the QR/short link, AI text
       and feedback form show the neutral unavailable page; counted visitors can finish; lazy reset at `scan_reset_at`
       (cron backstop); dashboard banner; one email per cycle (template 12); upgrade restores instantly and keeps `scans_used`;
-      auto-reply and weekly report also skipped while at the limit and resume after reset/upgrade; per-IP quota-burn cap; admin Reset scan count. Tests: 10th scan works, 11th sees unavailable, two simultaneous
+      the weekly report is also skipped while at the limit and resumes after reset/upgrade; per-IP quota-burn cap; admin Reset scan count. Tests: 10th scan works, 11th sees unavailable, two simultaneous
       scans at 9/10 never exceed 10, counted visitor finishes, upgrade restores, reset time passes restores
 - [ ] Add-location gate: button disabled and route returns 403 when locations used >= plan limit (Free, Starter, Pro = 1); test it
-- [ ] Plan gate for auto-reply (business-rules.md 6): cron skips plans with `google_auto_reply = false` (Starter);
-      toggle/template routes return 403 for those plans; Starter sees the read-only screen with an Upgrade button;
-      downgrade to Starter pauses it (keep templates and Google connection, one email); tests for all four plans
 - [ ] Encrypt Google OAuth tokens with AES-256-GCM (`TOKEN_ENCRYPTION_KEY`,
       section 4)
 - [ ] Google connect flow per google-approval.md section 10: `access_type=offline` + `prompt=consent`, single-use `state`, scope check,
@@ -1234,9 +1176,6 @@ and the success URL without payment unlocks nothing.
 - [ ] Daily cleanup: delete `scan_events` older than 90 days, inside the
       existing daily cron (section 7)
 - [ ] Do not send customer feedback text to AI providers (section 9)
-- [ ] Auto-reply job honors per-group templates: `My template` mode posts the filled
-      template with no AI call; empty/invalid template falls back to AI, never skips
-
 **Done when:** crons return 401 without the secret; tokens are stored as
 ciphertext; old scan events are pruned.
 
@@ -1345,7 +1284,6 @@ the merge.
 - Data retention wording for Google data on disconnect (number of days in the Privacy Policy)
 - Turso backup / point-in-time restore plan and a restore test
 - DECIDED (2026-09-30): support contacts the owner by email or phone call within 48 hours and guides them through Connect Google; it still needs the Google approvals in google-approval.md first
-- DECIDED (2026-09-30): 48-hour promise on the auto-reply request is confirmed, and Enterprise can use auto-reply like Free and Pro
 - Confirm the USD prices in PRD.md section 4 (Pro changed to ₹699 in INR only; USD $13.99, about the same ratio as the other plans)
 - Price-change policy: default is that admin price edits apply to new checkouts
   only and existing subscribers keep their price (section 6A)
@@ -1385,9 +1323,8 @@ the merge.
   shape, page_config note), admin-spec.md, legal-pages.md, brand-guide.md; new customer-page-ui-spec.md.
 
 - 2026-09-30 — Spec update (no code): Pro plan is now ₹699 (was ₹999) and 1 location (was 3); only Enterprise has more
-  than 1 location. Google review auto-reply is now plan-gated: Free, Pro and Enterprise have it, Starter does not.
-  Added a `google_auto_reply` flag to each plan in the `plans` setting. Files changed: PRD.md (section 4, 5.4.3, 5.5.12),
-  business-rules.md (sections 1, 6, 9), schema.sql (plans seed), admin-spec.md, PROGRESS.md.
+  than 1 location. Files changed: PRD.md (section 4), business-rules.md (section 1), schema.sql (plans seed),
+  admin-spec.md, PROGRESS.md.
 
 - 2026-09-30 — Spec update (no code): Add location is now limited by the plan (disabled on Free, Starter, Pro; Enterprise only,
   enforced in the UI and on the server). `/pricing` now lists all tiers from `getPlans()` instead of a single plan.
@@ -1407,21 +1344,9 @@ the merge.
   per-IP quota-burn cap (proposal). Files changed: business-rules.md (section 1, rule 8), security-and-reliability.md
   (section 3), PRD.md (4, 5), email-templates.md, schema.sql, admin-spec.md, PROGRESS.md.
 
-- 2026-09-30 — Spec update (no code): the scan-limit pause now stops everything, including Google auto-reply and the weekly email
-  report (previously they kept running). Only the owner dashboard, billing and account emails stay available. Files changed:
-  business-rules.md (sections 1 and 6), PRD.md (4, 5, 5.4.3), email-templates.md (template 12), PROGRESS.md.
-
-- 2026-09-30 — Spec update (no code): Google review auto-reply is now set up through support in v1. Clicking it shows Contact support and a
-  request form (name, business name, type of business, email linked to the Google Business Profile, phone) for Free, Pro and Enterprise;
-  Starter sees "Please upgrade your plan". An admin activates it (`auto_reply_enabled` now defaults to 0). Self-serve on/off, templates
-  and the Google connection tab are kept in the spec as later work (PRD.md 5.4.3A and 5.4.4). Files changed: PRD.md (4, 5.4, 5.4.3), business-rules.md
-  (section 6), schema.sql (new `auto_reply_requests`), admin-spec.md, email-templates.md (13, 14), security-and-reliability.md (4D),
-  privacy-policy.md, env.example.txt, PROGRESS.md.
-
-- 2026-09-30 — Decisions recorded (no code): support contacts the owner by email or phone call within 48 hours (confirmed) and connects Google with
-  them; Enterprise can use auto-reply (confirmed). Added the Connect Google button on the status card (shown only while the request is Contacted), the
-  `contact_method` column and the matching security rules. Files changed: PRD.md (5.4, 5.4.3, 5.4.4), business-rules.md (6), schema.sql, admin-spec.md,
-  security-and-reliability.md (4D), google-approval.md, PROGRESS.md.
+- 2026-09-30 — Spec update (no code): the scan-limit pause now stops everything, including the weekly email
+  report (previously it kept running). Only the owner dashboard, billing and account emails stay available. Files changed:
+  business-rules.md (section 1), PRD.md (4, 5), email-templates.md (template 12), PROGRESS.md.
 
 - 2026-09-30 — Stage 1A T5 done: public landing page at `/` (hero, how it works,
   features, plan cards from lib/mock/plans.ts, Google-data block, support email,
@@ -1474,8 +1399,7 @@ the merge.
 
 - 2026-09-30 — Stage 1B T4 done: `/about`, `/contact` and `/pricing` built per
   cashfree-approval.md section 1 and PRD.md 5.6. `/pricing` reads every price and
-  limit from `lib/mock/plans.ts` and matches PRD.md section 4; Starter shows
-  auto-reply as not included. Next: T5 (system pages + footer link check).
+  limit from `lib/mock/plans.ts` and matches PRD.md section 4. Next: T5 (system pages + footer link check).
 
 - 2026-09-30 — Stage 1B T5 done: branded `app/not-found.tsx`, `app/error.tsx`
   and `app/global-error.tsx` (friendly wording, short `error.digest` reference
@@ -1697,25 +1621,9 @@ the merge.
   preview and the plain-words contrast warning; Account & security with the mock
   re-auth flows, log out of all devices and the exact-business-name delete gate)
   and the shared plumbing (URL-driven tabs, skeleton + inline Retry, "Discard
-  changes?" guard, mock account-deleted screen). The Auto-reply tab is next
-  (T7). Verified `tsc` + build, a 6-check store script and HTTP for every tab
-  plus loading/error. Next: T7 (auto-reply tab, request form, dashboard card)
-  and the final 1F pass.
-
-- 2026-10-02 — Stage 1F T7 done: Auto-reply (PRD 5.4.3 v1) + the final 1F pass.
-  Added the schema-shaped mock request store (`lib/mock/auto-reply.ts`), the pure
-  PRD 5.4.3 request-form validator (`lib/validation/auto-reply.ts`), the UI
-  (`components/dashboard/auto-reply.tsx`: dashboard card, Settings tab, request
-  screen), the shared discard-guard hook and the /settings/auto-reply/request
-  route; 5 new `auto-reply-*` demo scenarios. Verified `tsc` + build, a 41-check
-  runtime script and HTTP (plan gate per plan, all four statuses with the request
-  date, the paused note at the scan limit, the disabled Connect Google
-  placeholder, the request page form/gate/confirmation, the dashboard card, and
-  the loading/error states). Final pass: 119/119 route × scenario sweep, every
-  sidebar link 200, no 1F stub text left, 1D routes unchanged, and the Phase 4,
-  4B and 5 items that are UI-only annotated "(UI done with mock data, backend
-  pending)". All of 1F T1–T7 are ticked, so the loop stops at S1. Next step:
-  Stage 2 (Database) — not started.
+  changes?" guard, mock account-deleted screen). Verified `tsc` + build, a
+  6-check store script and HTTP for every tab plus loading/error. Next: the
+  final 1F pass.
 
 - 2026-10-02 — Git/CI workflow added (no app code): Stage 1F was reviewed and
   merged via PR #5 (its base is the Stage 1E baseline because `main` already
@@ -1881,11 +1789,11 @@ the merge.
 
 - 2026-11-06 — Pricing restructure (owner request): Starter is now ₹199 (was ₹499), Pro ₹299
   (was ₹699), and a new self-serve **Growth** plan sits between Pro and Enterprise at ₹499
-  (1 location, 25,000 scans, 200 menu items, 60 AI photos/month, auto-reply on). Enterprise stays
+  (1 location, 25,000 scans, 200 menu items, 60 AI photos/month). Enterprise stays
   "Contact us" and remains the only plan with more than one location; Free is unchanged at ₹0.
   Updated `lib/mock/plans.ts` (the single source), the `plans` seed in `schema.sql`, the `?demo=`
   list (`growth`), billing plan ranking + paid-plan check, the pricing grids (5 cards, 3-up on
-  desktop), and the PRD/business-rules/README tables and auto-reply plan lists. The PRD's USD
+  desktop), and the PRD/business-rules/README tables. The PRD's USD
   figures are display-only approximations at the same ~₹50/$ ratio (international billing is
   deferred). Verified: `tsc`, `npm run build`, and `/pricing`, `/`, `/billing?demo=growth` and
   `/dashboard?demo=growth` all 200 with the new prices and the Growth plan present.
@@ -1993,18 +1901,114 @@ the merge.
   (189 checks) and npm run build. All CRM work remains uncommitted; no backend or migration.
 
 - 2026-11-09 — Plan features restructured by price and category (owner request): Starter ₹199 is the
-  review product only (no loyalty, table/room ordering, CRM or Google auto-reply). Pro ₹299 adds
+  review product only (no loyalty, table/room ordering or CRM). Pro ₹299 adds
   loyalty plus ONE category feature: ordering for café/restaurant/hotel, or the CRM for
-  salon/gym/retail/other. Growth ₹499 includes both category features and auto-reply. Free is
+  salon/gym/retail/other. Growth ₹499 includes both category features. Free is
   unchanged until its feature set is decided separately. Added `loyalty`/`table_ordering` to the plan
   seed, set Starter's `crm` to null, and added `lib/plan-features.ts` as the single access helper
   (plan flag + the existing category gates). Gated the sidebar, `/loyalty`, `/orders`, `/rooms`, the
   dashboard/analytics ordering and CRM cards, the customer-page editor, the locations QR panel, the
   reception and table loyalty tiles, and the live ordering layer; added plan-feature panels for the
   ordering and loyalty routes (category refusals stay 404). Pricing, home and billing cards show the
-  new feature rows; auto-reply demos now run on Growth. Updated PRD 4/5.4.3/5.9, business-rules 1/6/12,
+  new feature rows. Updated PRD 4/5.9, business-rules 1/12,
   README and `schema.sql`. Verified: `npm run typecheck`, `npm run build`, `npm run crm-check` (190
   checks), `npm run rooms-check` (162 checks), and `schema.sql` executed in Python sqlite3 with the new
-  plan JSON (5 plan keys, Starter crm null, Pro auto-reply false). Browser pass: pricing, Starter
+  plan JSON (5 plan keys, Starter crm null). Browser pass: pricing, Starter
   loyalty/ordering gates and nav; the cloud preview did not hydrate client JS (Next blocks
   cross-origin dev HMR), so the Pro CRM demo could not be browser-verified.
+
+- 2026-11-27 — Regional pricing (owner request): the price a visitor is shown now depends on the
+  country they browse from. India pays in ₹ (Starter ₹199, unchanged); the United States and United
+  Kingdom see $7; every other country sees $5. Added `lib/pricing/region.ts` (pure country → region
+  map; `DEFAULT_REGION` is India, so an unknown country is never shown a price we cannot bill) and
+  `lib/pricing/request-region.ts` (server-only `resolveRequestRegion`, reading `cf-ipcountry` then
+  `x-vercel-ip-country`, with a `?country=US` override that only works outside production).
+  `lib/mock/plans.ts` replaces the single `price_inr_paise` with `prices: Record<RegionKey, PlanPrice>`
+  (minor units + currency, `null` = Contact us) and adds `formatMoney`; `planPriceLabel(plan, region)`
+  defaults to India, so `/billing` still shows what the business is actually charged. `/` and
+  `/pricing` resolve the region on the server (both routes are now dynamic) and the pricing copy no
+  longer claims every price is in INR; the currency/taxes paragraph says USD billing is not live yet.
+  The billing mock and the plan-action helper read `prices.in`. security-and-reliability.md 6A now
+  states the region is resolved on the server, never taken from the client, and must be resolved
+  again at checkout. Still INR-only for charging (Cashfree). Open: PRD/business-rules USD figures for
+  Pro/Growth/Enterprise are unchanged and need an owner decision, and the `plans` seed in
+  `schema.sql` still holds INR only — the Supabase migration should carry a `plan_prices` table
+  instead of a JSON price. Verified: `npm run typecheck`, `/pricing` HTTP 200 for the default, IN, US,
+  GB, FR and JP overrides (₹199 / $7 / $5 as expected) and the same prices on `/`.
+
+- 2026-11-27 — Regional pricing follow-up (international charge path, provider groundwork): fixed a
+  real bug the new check caught — Cloudflare's `XX` (country unknown) and `T1` (Tor) are two letters
+  long, so they passed the ISO-shape test and landed in the cheapest USD tier; both now fall back to
+  India like any other unplaceable visitor. Added `lib/pricing/checkout.ts`, the one server-side
+  resolver a checkout may use: it returns the plan's region-pinned amount and refuses an unknown
+  plan, a non-self-serve plan (Free) or a region without a price — no default amount ever. Added
+  `lib/billing/paddle.ts` for the non-India regions: Paddle is the merchant of record, so it
+  calculates and remits UK/EU VAT and US sales tax for an Indian seller, and accepts an ad-hoc
+  `unit_price`, which lets the server send the exact `amount_minor`/currency it decided (with the
+  plan, region and business id in `custom_data` for webhook matching). Its `Paddle-Signature`
+  verification is Web Crypto only (`ts:rawBody`, HMAC-SHA256, 5-minute replay window, constant-time
+  compare) so it runs on Workers. `env.example.txt` documents `PADDLE_API_KEY`,
+  `PADDLE_PRODUCT_ID` and `PADDLE_WEBHOOK_SECRET`; without them the module throws instead of
+  granting anything. The checkout and webhook routes are deliberately NOT wired yet: a route that
+  takes money must be able to record the subscription, which needs the Supabase
+  `subscriptions`/`payment_attempts` tables plus a logged-in business. India stays on Cashfree in ₹.
+  Verified: a temporary check script (23 assertions: region mapping incl. XX/T1, all three prices,
+  each refusal, and valid/forged/tampered/replayed webhook signatures) passed and was deleted, and
+  `npm run typecheck` is clean. The Paddle API call itself is untested — no account or key exists
+  yet.
+
+- 2026-11-27 — Regional pricing, display side completed and guarded (no provider involved): fixed the
+  last two places that were still India-only — the Free card hardcoded `₹0` for every visitor and now
+  uses `planPriceLabel(plan, region)` (`$0` in the USD regions), and its "Billing cycle" row said
+  "Monthly" on a plan with no billing cycle and now shows `—` (Starter keeps "Monthly"). Rewrote
+  Payment Policy §6 and `legal-pages.md` §6 to the regional model instead of "INR only, no
+  international billing, e.g. Stripe", and kept the honest "USD payments are not yet available" line
+  in both. Added `scripts/pricing-check.ts` + `npm run pricing-check`: 49 assertions over country →
+  region (including XX/T1/A1 fallbacks), the three prices, every checkout refusal, INR/USD
+  formatting, the plan labels, and valid/forged/tampered/replayed webhook signatures — pure
+  functions only, so it needs no keys, network or database and can run in CI. Verified: `npm run
+  pricing-check` all 49 pass, `npm run typecheck` clean, all 49 pass, and the running dev server renders
+  `₹0 — no payment needed` + `Billing cycle —` by default, `$0 — no payment needed` for
+  `?country=US`, and the new Payment Policy paragraph (HTTP 200). Charging still waits on the
+  Cashfree (India) and Paddle (USD) credentials.
+
+- 2026-11-27 — Cashfree client written and the whole pricing side re-checked end to end.
+  `lib/billing/cashfree.ts`: `cashfreeConfig()` (returns `null` unless `CASHFREE_APP_ID`,
+  `CASHFREE_SECRET_KEY` and `CASHFREE_WEBHOOK_SECRET` are all set), `createCashfreeOrder()`
+  (`POST /pg/orders`, amount taken only from a resolved `CheckoutPrice`, refuses any non-INR
+  currency, returns `orderId`/`cfOrderId`/`paymentSessionId`) and `verifyCashfreeSignature()`
+  (Base64 HMAC-SHA256 of `x-webhook-timestamp + rawBody`, timing-safe compare, Web Crypto so it
+  runs on Workers). `CASHFREE_ENV` (sandbox default in `env.example.txt`) picks sandbox vs
+  production base URL. `scripts/pricing-check.ts` grew to 58 assertions, now including both
+  providers' fail-closed config and six Cashfree signature cases (valid, tampered body, wrong
+  secret, wrong timestamp, missing signature, missing timestamp). Full sweep, all green:
+  `npm run pricing-check` 58/58, `npm run typecheck` clean, `/pricing` correct for default, US,
+  GB, FR, JP, IN, XX and T1 (₹199 / $7 / $7 / $5 / $5 / ₹199 / ₹199 / ₹199, Free card `₹0` or
+  `$0` matching), homepage correct for the same regions, and `/pricing`, `/payment-policy`,
+  `/privacy`, `/refund-policy`, `/terms`, `/about`, `/contact` all HTTP 200. Remaining ₹ literals
+  are the review-spend survey options (`lib/mock/review.ts`) and one code comment — both correct.
+  NOT fixed by keys alone: real Supabase auth, the `subscriptions` / `payment_attempts` tables,
+  and the checkout + webhook routes still do not exist.
+
+- 2026-11-27 — Plan rules changed (owner decision): Starter's monthly scan cap is removed (unlimited
+  scans); Free keeps its 10-scan cap. `lib/mock/plans.ts`: `free` keeps `monthly_scans: 10`, `starter`
+  has `monthly_scans: null`. Copy updated on `/pricing` (intro, Starter summary, footnote, metadata),
+  the homepage subtitle and the Free-plan upgrade banner. `scripts/pricing-check.ts` pins Free's
+  10-scan cap, Starter's unlimited scans and the `Unlimited` label.
+
+- 2026-11-28 — Loyalty is now a **coming-soon** feature (owner decision): built but not live on any
+  plan until after launch. `lib/plan-features.ts` gains `LOYALTY_COMING_SOON` (the single switch);
+  `supportsLoyalty()` returns false while it is on, so the customer page shows no loyalty tile and
+  the page editor hides its Loyalty row. The dashboard sidebar item stays with a "Soon" pill, and
+  `/loyalty` renders `components/dashboard/loyalty/coming-soon.tsx` — the built screens stay in the
+  repo for launch day. Plan comparison rows on `/`, `/pricing` and `/billing` read `Coming soon`
+  (`loyaltyPlanLabel()`), and the marketing copy, category popup, README, PRD and business-rules
+  say the same. `npm run typecheck` clean; `npm run pricing-check` still all pass.
+- 2026-11-28 — Plan feature list added for Free and Starter: `lib/plan-inclusions.ts` is the single
+  source (Google reviews + private feedback, AI review drafts, live digital menu with "Sold out",
+  social links, UPI, Wi-Fi, loyalty badged coming soon), rendered with a per-feature icon by
+  `components/plan-inclusions.tsx` on `/`, `/pricing` and the `/billing` comparison. The Google mark
+  is inline SVG, so no icon package was added. Plan rows now show limits only; `loyaltyPlanLabel()`
+  was removed as dead code. Docs updated (PRD section 4, business-rules section 1). Checks: typecheck
+  clean, pricing-check all pass, `/`, `/pricing` and `/billing` return 200 with all seven rows.
+

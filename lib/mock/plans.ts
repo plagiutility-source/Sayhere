@@ -5,11 +5,26 @@
  * seed in schema.sql (which remains the wider historical spec). Never hardcode
  * a plan price, location limit or scan limit in a component; import from here.
  *
- * `null` means unlimited (locations / monthly_scans) or "custom, contact us"
- * (price). Money is an integer number of paise (INR minor units).
+ * Prices are per REGION, not per currency. The amount a visitor is shown depends
+ * on the country they browse from (`lib/pricing/region.ts`), and the region is
+ * always resolved on the server — a client never sends a country, currency or
+ * amount (security-and-reliability.md 6A).
+ *
+ * `amount_minor: null` means "custom, contact us". Money is an integer in minor
+ * units: paise for INR, cents for USD.
  */
 
+import { DEFAULT_REGION, type RegionKey } from "@/lib/pricing/region";
+
 export type PlanId = "free" | "starter";
+
+export type Currency = "INR" | "USD";
+
+export type PlanPrice = {
+  currency: Currency;
+  /** Integer minor units (paise for INR, cents for USD). `null` = contact us. */
+  amount_minor: number | null;
+};
 
 /**
  * AI dish photo allowance (AI_MENU_PHOTOS.md). ALWAYS a number, never null:
@@ -36,25 +51,49 @@ export type Plan = {
   id: PlanId;
   /** Display label only; the schema stores just the plan key. */
   name: string;
-  price_inr_paise: number | null;
+  /**
+   * One price per billing region. Every plan must carry all three keys, so a
+   * missing price is a type error rather than a blank card.
+   */
+  prices: Record<RegionKey, PlanPrice>;
   locations: number | null;
+  /** Scans per month, or null for unlimited (Starter). */
   monthly_scans: number | null;
   self_serve: boolean;
-  google_auto_reply: boolean;
-  /** Loyalty card and rewards. Both current plans include it. */
+  /**
+   * Loyalty card and rewards. Built but NOT live yet (owner decision
+   * 2026-11-28 — see `LOYALTY_COMING_SOON` in lib/plan-features.ts); this is
+   * what the plan will include on launch day.
+   */
   loyalty: boolean;
   page: PlanPageLimits;
 };
+
+/**
+ * The three regional prices for one plan: India in ₹, the United States and
+ * United Kingdom at the higher USD price, every other country at the lower USD
+ * price. These are independent prices, never FX conversions of each other.
+ */
+function pricesFor(
+  inr: number | null,
+  usGb: number | null,
+  row: number | null,
+): Record<RegionKey, PlanPrice> {
+  return {
+    in: { currency: "INR", amount_minor: inr },
+    us_gb: { currency: "USD", amount_minor: usGb },
+    row: { currency: "USD", amount_minor: row },
+  };
+}
 
 export const plans: Record<PlanId, Plan> = {
   free: {
     id: "free",
     name: "Free",
-    price_inr_paise: 0,
+    prices: pricesFor(0, 0, 0),
     locations: 1,
     monthly_scans: 10,
     self_serve: false,
-    google_auto_reply: true,
     loyalty: true,
     page: {
       menu_items: 10,
@@ -65,11 +104,12 @@ export const plans: Record<PlanId, Plan> = {
   starter: {
     id: "starter",
     name: "Starter",
-    price_inr_paise: 19900,
+    // ₹199 in India, $7 in the US and UK, $5 everywhere else.
+    prices: pricesFor(19900, 700, 500),
     locations: 1,
-    monthly_scans: 1000,
+    // Unlimited scans on Starter (2026-11-27); Free keeps its 10-scan cap.
+    monthly_scans: null,
     self_serve: true,
-    google_auto_reply: true,
     loyalty: true,
     page: {
       menu_items: 60,
@@ -91,7 +131,27 @@ function groupIndian(value: number): string {
   return `${rest},${lastThree}`;
 }
 
-/** "₹499" from 49900 paise. */
+/** Western digit grouping: 1234 -> "1,234". */
+function groupThousands(value: number): string {
+  return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+
+/**
+ * "₹199", "$7", "$7.50" from minor units. Deterministic (no Intl) so the server
+ * and client render the same string. Minor units are dropped only when zero.
+ */
+export function formatMoney(amountMinor: number, currency: Currency): string {
+  const safe = Math.max(0, Math.round(amountMinor));
+  const whole = Math.floor(safe / 100);
+  const fraction = safe % 100;
+  const grouped = currency === "INR" ? groupIndian(whole) : groupThousands(whole);
+  const symbol = currency === "INR" ? "₹" : "$";
+  return fraction === 0
+    ? `${symbol}${grouped}`
+    : `${symbol}${grouped}.${String(fraction).padStart(2, "0")}`;
+}
+
+/** "₹199" from 19900 paise. Used by the INR-only billing screens. */
 export function formatInrPaise(paise: number): string {
   return `₹${groupIndian(Math.round(paise / 100))}`;
 }
@@ -110,11 +170,23 @@ export function formatInrPaiseExact(paise: number): string {
     : `₹${groupIndian(rupees)}.${String(fraction).padStart(2, "0")}`;
 }
 
-/** Price line for a plan card, e.g. "₹0", "₹199/month" or "Contact us". */
-export function planPriceLabel(plan: Plan): string {
-  if (plan.price_inr_paise === null) return "Contact us";
-  if (plan.price_inr_paise === 0) return "₹0";
-  return `${formatInrPaise(plan.price_inr_paise)}/month`;
+/** The price to show a visitor in `region`. */
+export function planPrice(plan: Plan, region: RegionKey = DEFAULT_REGION): PlanPrice {
+  return plan.prices[region];
+}
+
+/**
+ * Price line for a plan card, e.g. "₹199/month", "$7/month" or "Contact us".
+ * Defaults to India: the dashboard shows what the business is actually billed.
+ */
+export function planPriceLabel(
+  plan: Plan,
+  region: RegionKey = DEFAULT_REGION,
+): string {
+  const price = planPrice(plan, region);
+  if (price.amount_minor === null) return "Contact us";
+  if (price.amount_minor === 0) return formatMoney(0, price.currency);
+  return `${formatMoney(price.amount_minor, price.currency)}/month`;
 }
 
 /** "Unlimited" for null, otherwise a grouped number. */

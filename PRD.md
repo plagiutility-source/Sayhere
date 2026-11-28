@@ -10,8 +10,8 @@
 | Email | Resend | Transactional + weekly reports |
 | Payments | Cashfree | India-only for now — see section 2 |
 | Storage | Cloudflare R2 | Business logos |
-| AI | Groq (primary) + Google Gemini (fallback) | Review text generation, auto-reply text |
-| Hosting | Vercel | Includes cron jobs for weekly reports + auto-reply |
+| AI | Groq (primary) + Google Gemini (fallback) | Review text generation |
+| Hosting | Vercel | Includes cron jobs for weekly reports |
 
 Full credential list: see `.env.example`. Provider documentation references
 for the build agent to pull from directly: see `provider-reference.md`.
@@ -97,41 +97,43 @@ buttons under the review buttons (menu or price list, Wi-Fi, hours and contact, 
 directions) and social icons. Each one can be removed on its own and the page re-flows automatically.
 The review block always stays first.
 
-### 3.3 Google Review Auto-Reply
-- Integrates with the Google Business Profile API (OAuth per business)
-- New reviews are detected, but replies are delayed ~24 hours (not instant),
-  checked via a cron job running every few hours
-- AI (Groq, primary; Gemini as fallback if Groq errors or times out) generates
-  a reply based on star rating / sentiment
-- **v1: set up through support.** The owner clicks Google review auto-reply, taps **Contact support** and fills a short request form; our team then connects it with them (PRD.md 5.4.3). Self-serve on/off and reply templates come later (5.4.3A)
-- **Plan-gated:** available on Free, Pro, Growth and Enterprise only. On Starter the owner sees "Please upgrade your plan" and no form (see 5.4.3 and business-rules.md section 6)
-- Requires two Google approvals (Basic API Access + OAuth verification) and a public homepage and Privacy Policy; see google-approval.md
-
 ## 4. Pricing (max 5 features shown per plan; free tier = all features, tightly limited usage)
 
-| Plan | Price | Locations | Monthly Scans | Loyalty | Table/room ordering | CRM | Google review auto-reply |
-|---|---|---|---|---|---|---|---|
-| Free | $0 / ₹0 | 1 | 10 | Yes | Yes | No | Yes |
-| Starter | $3.99 / ₹199 | 1 | 1,000 | **No** | **No** | **No** | **No** |
-| Pro | $5.99 / ₹299 | 1 | 10,000 | Yes | Café/restaurant/hotel | Salon/gym/retail/other | **No** |
-| Growth | $9.99 / ₹499 | 1 | 25,000 | Yes | Café/restaurant/hotel | Salon/gym/retail/other | Yes |
-| Enterprise | Custom | Unlimited | Unlimited | Yes | Yes | Yes | Yes |
+| Plan | Price | Locations | Monthly Scans | Loyalty | Table/room ordering | CRM |
+|---|---|---|---|---|---|---|
+| Free | $0 / ₹0 | 1 | 10 | Yes | Yes | No |
+| Starter | $3.99 / ₹199 | 1 | Unlimited | **No** | **No** | **No** |
+| Pro | $5.99 / ₹299 | 1 | 10,000 | Yes | Café/restaurant/hotel | Salon/gym/retail/other |
+| Growth | $9.99 / ₹499 | 1 | 25,000 | Yes | Café/restaurant/hotel | Salon/gym/retail/other |
+| Enterprise | Custom | Unlimited | Unlimited | Yes | Yes | Yes |
 
 **When a business uses all its monthly scans, everything pauses: its QR code and review page (customers see a
-neutral "temporarily unavailable" page), Google auto-reply and the weekly report, until the count resets on the billing
+neutral "temporarily unavailable" page) and the weekly report, until the count resets on the billing
 date or the owner upgrades.** Only the owner's dashboard and billing stay open. See business-rules.md section 1.
 
-Only Enterprise has more than 1 location. **Google review auto-reply is available only on Free, Growth
-and Enterprise; Starter and Pro do not include it** (rules: business-rules.md section 6).
+Only Enterprise has more than 1 location. Starter scans are unlimited; Free keeps its 10-scan cap.
 
-**Loyalty and category features (2026-11-09):** Starter is the review product only. Pro adds loyalty plus the one
-category feature that fits the locked business category — table/room ordering for café, restaurant and hotel, or the
-CRM for salon, gym, retail and other. Growth includes both category features and Google review auto-reply. Free's
-feature flags stay as they are until the Free plan is decided separately.
+**Loyalty is coming soon (2026-11-28).** No plan offers it yet — the sidebar shows a "Soon" pill,
+`/loyalty` renders the coming-soon panel, and `LOYALTY_COMING_SOON` in `lib/plan-features.ts` is the
+single switch. The Loyalty column above is the launch-day target.
 
-All plans include: AI review generation, weekly email reports, and a customizable customer page
-(menu/price list, links, contact and hours; quantity limits per plan, see business-rules.md
-section 1). Google auto-reply is included on Free, Growth and Enterprise.
+**Current lineup (2026-11-28):** this branch ships Free and Starter only, and both include the same
+guest-facing feature set — the list lives in `lib/plan-inclusions.ts` and is rendered on `/`, `/pricing`
+and the dashboard plan comparison. The plans differ in limits, never in features:
+
+- Google reviews, with private feedback as the internal-review option
+- AI review drafts (guest-edited, never auto-published)
+- Live digital menu with one-tap "Sold out"
+- Social and web links (Instagram, Facebook, YouTube, X, website)
+- UPI payments (opens the guest's UPI app with the owner's ID)
+- Guest Wi-Fi sharing (network name and password with copy)
+- Loyalty card and rewards — **coming soon**, listed with a badge, not yet available
+
+**Historical plan ladder (not shipped):** Pro adds loyalty plus the one category feature that fits the
+locked business category — table/room ordering for café, restaurant and hotel, or the CRM for salon,
+gym, retail and other. Growth includes both. The five-row table above is that older ladder: read it as
+the launch-day target, not the current product. Weekly email reports and the analytics dashboard are
+included on every plan.
 
 **CRM** is included on Pro, Growth and Enterprise (not Free or Starter) for salon, gym, retail and
 other businesses; cafés, restaurants and hotels keep table/room ordering and can opt in later.
@@ -281,7 +283,7 @@ _See `dashboard-ui-qr-setup.png` for the reference mockup._
   in the owner's own signage design).
 
 ### 5.4 Settings (Owner)
-The sidebar item **Settings** (under "General") opens one `/settings` page with 5 tabs, using the
+The sidebar item **Settings** (under "General") opens one `/settings` page with 4 tabs, using the
 same shell, spacing and typography rules as 5.1/5.2. Every tab has its own **Save changes**
 button, inline validation errors, a success toast, and a "Discard changes?" prompt when leaving
 with unsaved edits. Each tab has skeleton loading and an inline retry on load failure.
@@ -290,8 +292,7 @@ with unsaved edits. Each tab has skeleton loading and an inline retry on load fa
 |---|---|
 | 1. Business profile | Name, type, tagline, time zone, logo |
 | 2. Appearance | Colors (section 8.1, unchanged) |
-| 3. Auto-reply | v1: Contact support and request form, or "Please upgrade your plan" on Starter and Pro (5.4.3). Later: on/off + reply templates (5.4.3A) |
-| 4. Google connection | **Tab is later, hidden in v1.** In v1 the same connect flow (5.4.4) is started from the Connect Google button on the Auto-reply status card once support has marked the request Contacted |
+| 4. Google connection | **Tab is later, hidden in v1.** The connect flow is specified in 5.4.4 |
 | 5. Account & security | Email, password, delete account (5.4.5) |
 
 Social links are no longer a Settings tab. They are edited on the **Customer page** editor (5.5.4).
@@ -311,85 +312,16 @@ Saving takes effect on the review page immediately. No new slug is ever created 
 
 **5.4.2 Social links**: moved to the Customer page editor, see 5.5.4.
 
-**5.4.3 Auto-reply: request setup through support (v1)** (Google review replies; see business-rules.md section 6)
-
-In v1 the owner does not switch auto-reply on themselves. They ask our support team to set it up.
-
-*Where the owner clicks.* Two entry points open the same screen: the **Google review auto-reply** card on the dashboard
-(shows the current status and a **Manage auto-reply** button) and **Settings → Auto-reply**.
-
-*By plan:*
-| Plan | What the owner sees after clicking |
-|---|---|
-| Starter, Pro | "Google review auto-reply is available on the Growth plan. Please upgrade your plan." with an **Upgrade plan** button (goes to Billing). No Contact support button and no form. |
-| Free, Growth, Enterprise | A short explanation ("We set up Google review auto-reply with you. Contact support and our team will get it running.") and a **Contact support** button that opens the request form page. |
-
-*Request form page* (`/settings/auto-reply/request`, owner login required). Every field is required:
-| Field | Rules |
-|---|---|
-| Your name | 2 to 80 characters |
-| Business name | 2 to 100 characters, prefilled from Business profile and editable |
-| Type of business | Dropdown: Café, Restaurant, Salon, Gym, Retail, Other; prefilled from Business profile |
-| Registered email ID linked with your Google Business Profile | Valid email, max 254. Helper text: "The Google account email you used to create your Google Business Profile." |
-| Phone number | 7 to 15 digits, optional leading `+` (same rule as Call and WhatsApp) |
-
-Buttons: **Send request** and **Cancel**. Inline validation, "Discard changes?" prompt if leaving with edits.
-
-*After sending:* a confirmation screen, "Request received. Our team will contact you within 48 hours." The Auto-reply screen
-then shows a status card instead of the button: **Pending**, **Contacted**, **On** (auto-reply is live) or **Closed**,
-with the request date. While a request is Pending or Contacted the owner cannot send another one. After **Closed** they can send a new one.
-
-*What happens next (decided):* the admin sees the request on `/admin/auto-reply-requests` (admin-spec.md) and **contacts the owner by
-email or phone call within 48 hours** (using the email and phone from the form; the admin records which one was used). The team
-connects the owner's Google Business Profile with them during that contact. Google only lets the owner's own Google account grant
-access, so the owner signs in to Google themselves while support guides them. When the admin marks the request **Contacted**, a
-**Connect Google** button appears on the owner's Auto-reply status card. It starts the Google OAuth flow and account/location
-picker described in 5.4.4 (this is the only place the connect flow is used in v1; the Google connection tab stays hidden).
-Once the connection shows Connected, the admin marks the request **Active**. Only that admin action sets
-`businesses.auto_reply_enabled = 1`.
-Until then the auto-reply job skips the business. The owner gets two emails: "Auto-reply request received" and "Auto-reply is on"
-(email-templates.md 13 and 14).
-
-*Rules:* the plan gate is enforced on the server (Starter and Pro get 403 on the form page and on submit). The auto-reply job still skips a
-business that has hit its scan limit, or whose plan no longer includes auto-reply (business-rules.md sections 1 and 6).
-
-**5.4.3A Self-serve auto-reply settings (later, NOT built in v1)**
-Kept for when Google approval is done and support no longer has to set each business up (google-approval.md). Do not build in v1.
-0. **Pauses at the scan limit.** While the business has used all its scans, auto-reply is paused (business-rules.md section 1).
-   Plan gate: available on Free, Growth and Enterprise only (`plans.<plan>.google_auto_reply`). On Starter and Pro the
-   whole Auto-reply screen is read-only with a "Google auto-reply is available on the Growth plan" message and an Upgrade button;
-   the master switch and templates cannot be changed. Enforced on the server too (business-rules.md section 6).
-1. **Master switch** (`businesses.auto_reply_enabled`). Disabled with "Connect Google first" if Google is not connected.
-2. Info line: "Replies are posted 24 to 48 hours after a review, never instantly."
-3. Three template cards:
-
-| Card | Ratings | Default tone |
-|---|---|---|
-| Positive | 4 and 5 stars | Enthusiastic thanks |
-| Neutral | 3 stars | Acknowledge + commit to improve |
-| Negative | 1 and 2 stars | Apology + invite to contact directly |
-
-Each card has: a **mode toggle** (`AI-written` default, or `My template`); a template text box
-(only in `My template` mode; max 1000 chars, plain text); placeholder insert buttons for
-`{{reviewer_name}}` and `{{business_name}}` (any other `{{...}}` is rejected); a **Preview**
-button (sample reviewer name); and **Reset to default**.
-
-- `My template` mode: the job fills the placeholders and posts that text. No AI call is made.
-- `AI-written` mode: unchanged (Groq first, Gemini fallback). Customer feedback text is never sent to AI.
-- If a template is empty or invalid at post time, fall back to `AI-written` for that reply; never skip a reply.
-- Stored in `businesses.auto_reply_templates` (JSON text):
-  `{"positive":{"mode":"ai","text":""},"neutral":{"mode":"ai","text":""},"negative":{"mode":"ai","text":""}}`
-
-**5.4.4 Google connection (the flow is built in v1 and started from the status card in 5.4.3; the Settings tab itself is later and hidden)**
+**5.4.4 Google connection (later; the Settings tab is hidden in v1)**
 Shows Connected (with the Google account email), Needs reconnect, or Not connected.
 - Above the **Connect** button show the in-product disclosure (google-approval.md section 8). **Connect** starts Google OAuth
   (separate from Firebase "Sign in with Google"; that login does not give Business Profile access).
 - After connecting, the owner **picks the Business Profile account and location** for each of their Syehere locations.
   Each Google location can be mapped to one Syehere location only.
-- **Needs reconnect** (Google revoked or expired access): red banner on the dashboard and here, auto-reply paused, one email to the owner.
+- **Needs reconnect** (Google revoked or expired access): red banner on the dashboard and here, one email to the owner.
 - **Disconnect** requires re-authentication within the last 10 minutes, revokes the token at Google, deletes stored tokens and
-  mapped locations, and turns auto-reply off. OAuth tokens are never returned to the browser.
-- If the platform's Google API access is not yet approved, the Connect button is disabled with "Google auto-reply is being enabled" (admin-visible flag), never a raw error.
+  mapped locations. OAuth tokens are never returned to the browser.
+- If the platform's Google API access is not yet approved, the Connect button is disabled with "Google connection is being enabled" (admin-visible flag), never a raw error.
 
 **5.4.5 Account & security**
 Change email and change password (re-authentication required); **Log out of all devices**;
@@ -425,8 +357,7 @@ required. Exact screens and wireframes: `customer-page-ui-spec.md`.
    (5.5.6, AI_MENU_PHOTOS.md). Owners never upload photos or paste image links.
 7. **Same QR, always.** Editing the page never changes the slug (business-rules.md 9).
 8. **Quantity limits by plan, not feature locks.** Every plan can use every block type; plans differ
-   only in how much they can add (business-rules.md section 1 and 11). The one plan-gated feature in the
-   product is Google review auto-reply (PRD.md section 4).
+   only in how much they can add (business-rules.md section 1 and 11).
 9. **Fast.** The public page is mobile-first and must feel instant (brand-guide.md Mobile-First Rules).
 
 **5.5.2 Editor screen** (`/customer-page`, sidebar item **Customer page**, under "Menu")
@@ -644,16 +575,21 @@ security caps (security-and-reliability.md 4C) apply on every plan, including En
 ### 5.6 Public marketing site (required for Google OAuth verification)
 Public pages on the production domain, no login needed, HTTPS:
 - `/` **Homepage**: Syehere name and logo (same as the Google consent screen), a clear description of what the product does
-  (review funnel, QR, AI review text, auto-reply to Google reviews), pricing summary, links to Privacy Policy and Terms in the header or footer, and a support email.
+  (review funnel, QR, AI review text), pricing summary, links to Privacy Policy and Terms in the header or footer, and a support email.
   It must not be only a login page.
 - A short **"How we use your Google data"** block on the homepage (or a clearly linked section of `/privacy`): what we access (account and location names, reviews of the chosen location), why (show reviews, post replies the owner enabled), that we do not sell it or use it for ads or AI training, that owners can disconnect or revoke any time, and where to send deletion requests (support email). Must match the Privacy Policy and the consent screen wording.
-- **Cashfree activation pages (see cashfree-approval.md):** `/about` (what Syehere is, registered business name), `/contact` (one support email + one valid phone number + registered address), `/pricing` (Free, Starter and Pro with price in INR, locations, monthly scans, auto-reply availability, billing cycle and taxes; Enterprise shown as "Contact us" with no price. Values come from `getPlans()`, so the page always matches what Cashfree charges), `/refund-policy` (built from legal-pages.md Payment and Cancellation policies, plus "digital service, no physical delivery"). The **registered business name, support email and phone** appear in the footer of every public page.
+- **Cashfree activation pages (see cashfree-approval.md):** `/about` (what Syehere is, registered business name), `/contact` (one support email + one valid phone number + registered address), `/pricing` (Free, Starter and Pro with price in INR, locations, monthly scans, billing cycle and taxes; Enterprise shown as "Contact us" with no price. Values come from `getPlans()`, so the page always matches what Cashfree charges), `/refund-policy` (built from legal-pages.md Payment and Cancellation policies, plus "digital service, no physical delivery"). The **registered business name, support email and phone** appear in the footer of every public page.
 - `/privacy`, `/terms`: public, no login, same domain as the homepage; the Privacy Policy includes the Google-data section from google-approval.md section 8.
 - Homepage and Privacy Policy URLs are exactly the ones entered on the Google consent screen.
 - The homepage may be a simple static Next.js page reusing the brand guide; it is separate from owners' customer pages.
 
 ### 5.7 Loyalty program (stamp card + rewards)
 Rules: business-rules.md section 12. Tables: schema.sql "LOYALTY PROGRAM". Code: `lib/loyalty/rules.ts`.
+
+**Status (2026-11-28): coming soon.** The screens and rules are built but switched off: the sidebar
+item shows "Soon", `/loyalty` shows the coming-soon panel and the customer page shows no loyalty
+tile. Everything below is the spec for launch day; `LOYALTY_COMING_SOON` in `lib/plan-features.ts`
+turns it on.
 
 **Goal:** let a business reward regulars with a digital stamp card, with no way to fake a stamp.
 

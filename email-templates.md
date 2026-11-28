@@ -216,34 +216,6 @@ immediately.
 
 ---
 
-## 13. Auto-reply Request Received
-**Subject:** We got your auto-reply request
-
-Hi {{owner_name}},
-
-Thanks for asking us to set up Google review auto-reply for {{business_name}}. Our team will
-contact you within 48 hours on {{phone}} or at {{email}} to get it running.
-
-[Go to your dashboard →]
-
-— The Syehere Team
-
----
-
-## 14. Auto-reply Is On
-**Subject:** Google review auto-reply is on for {{business_name}}
-
-Hi {{owner_name}},
-
-Google review auto-reply is now active for {{business_name}}. New reviews get a reply 24 to 48 hours
-after they arrive, never instantly. You can see everything on your dashboard.
-
-[Go to your dashboard →]
-
-— The Syehere Team
-
----
-
 ## 15. Loyalty Card: Confirm Your Email (customer)
 Sent to the customer (not the owner) when they join a business's loyalty card. Plain text, no tracking links.
 **Subject:** Your {{business_name}} loyalty card code: {{code}}

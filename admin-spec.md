@@ -31,10 +31,9 @@ theme).
 | `/admin/subscriptions` | All active/past-due/cancelled subscriptions |
 | `/admin/revenue` | MRR, ARR, revenue by plan, churn rate |
 | `/admin/cancellations` | Open cancellation requests (reason, status, overdue badge) with Mark contacted / Finalize / Owner is staying |
-| `/admin/auto-reply-requests` | Owner requests to set up Google review auto-reply: name, business, type, Google account email, phone, plan, status, age (Overdue badge after 48 hours). Actions: Mark contacted (choose email or phone call; shows the owner the Connect Google button) / Activate / Close with a note |
 | `/admin/refunds` | Read-only list of all refunds, filterable by status; each row links to the client |
 | `/admin/broadcast` | Send an email to all users / a plan segment / a business-type segment |
-| `/admin/plans` | Edit plan names, prices, and limits (including customer page limits: menu items, custom links, and the Google auto-reply on/off flag per plan) |
+| `/admin/plans` | Edit plan names, prices, and limits (including customer page limits: menu items and custom links) |
 | `/admin/templates` | Edit email template content (all templates in email-templates.md) |
 | `/admin/logs` | Audit log of all admin actions |
 
@@ -47,8 +46,6 @@ theme).
 | Approve or reject a business | Sets `verification_status` to `approved` or `rejected` after checking its onboarding proof (address, phone, FSSAI, GSTIN or local licence). Audit-logged |
 | Manually change plan | Overrides plan/limits without going through payment provider |
 | Reset scan count | Sets one business's `scans_used` to 0 (for example after a bot attack or a mistake). Required reason. Audit-logged as `scans.reset` |
-| Activate auto-reply | On an `auto_reply_requests` row: sets status `active` and `businesses.auto_reply_enabled = 1`, emails the owner (template 14). Refused if the plan has no auto-reply. Audit-logged `autoreply.activated` |
-| Close auto-reply request | Sets status `closed` with an internal note; turns `auto_reply_enabled` off if it was on. Audit-logged `autoreply.closed` |
 | View usage | Scans used, feedback count, last activity |
 | Mark cancellation as contacted | Sets `cancellation_requests.status = contacted` |
 | Finalize cancellation | Sets status `finalized`, `subscriptions.cancel_at_period_end = 1`, stops Cashfree auto-renewal, emails the owner; service runs to the end of the paid cycle, then the business moves to Free (business-rules.md 5.2, 5.4). Audit-logged |

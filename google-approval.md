@@ -1,13 +1,13 @@
 # Google Approval Guide (Business Profile API + OAuth verification)
 
 Single source of truth for everything Google requires before owners can connect their Google
-Business Profile for auto-reply. Two SEPARATE approvals are needed, and both must pass:
+Business Profile. Two SEPARATE approvals are needed, and both must pass:
 
 1. **Business Profile API access** (gives the Cloud project quota; without it every call returns 429).
 2. **OAuth app verification** (`business.manage` is a Google-classified *sensitive* scope; until the
    app is verified and published to Production, ordinary owners cannot grant access).
 
-**v1 note:** owners do not connect Google themselves yet. They send a request through support (PRD.md 5.4.3); our team contacts them by email or phone call within 48 hours and guides them through the Connect Google step, so both approvals below are still required before anyone can be activated. The self-serve Connect button (PRD.md 5.4.4) is later work.
+**v1 note:** the Connect Google flow (PRD.md 5.4.4) is not built yet, so both approvals below are still required before any business can connect a Business Profile.
 
 Google changes these processes. **Before applying, re-read the official pages** listed in section 9.
 Anything an AI agent cannot do (forms, videos, domain/DNS, waiting on Google) is a manual owner task
@@ -97,7 +97,7 @@ narrowest scopes only; do not add any scope you do not use.
 > signs in to Syehere and clicks "Connect Google". We request `business.manage` so that, on the
 > owner's behalf, we can (1) list the owner's Business Profile accounts and locations so they can
 > choose which location to connect, (2) read that location's reviews, and (3) post a reply to a
-> review, which is the core paid feature ("auto-reply"). The Business Profile API offers no narrower
+> review. The Business Profile API offers no narrower
 > scope that allows reading reviews and posting replies. We use the data only to provide these
 > user-facing features. We do not sell it, use it for advertising, or use it to train AI models.
 > Review text is sent to an AI provider only to draft the reply, under terms that prohibit training on
@@ -115,7 +115,7 @@ Must show, in one continuous take, the SAME app and branding submitted for verif
 5. Back in Syehere: connected state, the location picker, and choosing a location.
 6. A review being detected and the reply being generated, then the reply posted (show it on the real
    Google listing or in the Syehere log).
-7. Turning auto-reply off, and **Disconnect**.
+7. **Disconnect**.
 Narrate in English or add English captions. Do not show secrets.
 
 ## 8. Privacy Policy: required Google-data section (draft; have a lawyer review)
@@ -139,7 +139,7 @@ Add to the Privacy Policy:
 
 In-product notice above the Connect button (short version):
 > "Syehere will read your Google reviews and post replies for the location you choose. We only use
-> this to power auto-reply. You can disconnect any time. See our Privacy Policy."
+> this to show and answer reviews. You can disconnect any time. See our Privacy Policy."
 
 **Open point the owner must confirm before publishing this text:** the "not permitted to train"
 sentence is only true if it matches the current terms of the exact Groq and Gemini plans used
@@ -170,9 +170,9 @@ publish a claim that is not true.
    follow the plan's location limit. Never let a business map a location already mapped to another business.
 5. **Reconnect handling**: if Google returns `invalid_grant` (owner revoked access, password change, token
    expired) or a 401/403 that a refresh cannot fix, set `google_connection_status = 'needs_reconnect'`,
-   pause auto-reply, show a banner in the dashboard, and send the owner one email (not one per cron run).
+   stop posting replies, show a banner in the dashboard, and send the owner one email (not one per cron run).
 6. **Disconnect**: re-auth within 10 minutes (existing rule), call Google's token revocation endpoint for the
-   refresh token, delete stored tokens, clear the mapped locations, turn auto-reply off.
+   refresh token, delete stored tokens, clear the mapped locations.
 7. **Account deletion or cancellation**: revoke and delete tokens too.
 8. **Rate limits and errors**: back off on 429; a 429 on every call usually means Basic API Access is not
    approved yet, so show the internal admin a clear "Google API access not approved" health flag, not a
