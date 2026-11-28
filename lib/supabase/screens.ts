@@ -95,9 +95,13 @@ export function businessForScreen(business: BusinessRow): LocationsBusiness {
 export async function getLocationsData(tenant: Tenant): Promise<LocationsData> {
   const supabase = await createClient();
   const businessId = tenant.business.id;
-  const since =
-    tenant.business.scan_reset_at ??
-    new Date(Date.now() - 35 * 86_400_000).toISOString();
+  // `scan_reset_at` is the *next* reset (record_scan pushes it 30 days out),
+  // so the current cycle starts 30 days before it. Filtering on the reset
+  // itself would always exclude every scan.
+  const resetAt = tenant.business.scan_reset_at;
+  const since = resetAt
+    ? new Date(new Date(resetAt).getTime() - 30 * 86_400_000).toISOString()
+    : new Date(Date.now() - 35 * 86_400_000).toISOString();
 
   const [{ data: pages }, { data: scans }] = await Promise.all([
     supabase
