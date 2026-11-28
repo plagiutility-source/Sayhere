@@ -34,6 +34,10 @@ export const MAX_PAYEE_NAME_LENGTH = 30;
 export const MAX_MAPS_ADDRESS_LENGTH = 200;
 export const MAX_LINK_LENGTH = 2048;
 
+/** Guest Wi-Fi limits (security-and-reliability.md 4C): SSID 32, password 63. */
+export const MAX_WIFI_SSID_LENGTH = 32;
+export const MAX_WIFI_PASSWORD_LENGTH = 63;
+
 /** Menu lists max 12 per location (PRD 5.5.6). */
 export const MAX_MENU_CATEGORIES = 12;
 
@@ -397,6 +401,22 @@ export function payeeNameError(value: string): string | undefined {
   return undefined;
 }
 
+/** Network name is required when Wi-Fi is on; 32 characters max (4C). */
+export function wifiSsidError(value: string): string | undefined {
+  if (value.trim().length > MAX_WIFI_SSID_LENGTH) {
+    return `Keep the network name under ${MAX_WIFI_SSID_LENGTH} characters.`;
+  }
+  return undefined;
+}
+
+/** Password is optional (open network) but never longer than 63 (4C). */
+export function wifiPasswordError(value: string): string | undefined {
+  if (value.length > MAX_WIFI_PASSWORD_LENGTH) {
+    return `Keep the password under ${MAX_WIFI_PASSWORD_LENGTH} characters.`;
+  }
+  return undefined;
+}
+
 /**
  * THE server-side rule for the Pay button, mirrored here: the ONLY allowed
  * `upi:` URL is built from the validated UPI ID and payee name, URL-encoded,
@@ -420,6 +440,17 @@ export function isPayShown(pay: PageConfig["buttons"]["pay"]): boolean {
     pay.upi_id.trim().length > 0 &&
     pay.name.trim().length > 0 &&
     pay.name.trim().length <= MAX_PAYEE_NAME_LENGTH
+  );
+}
+
+export function isWifiShown(
+  wifi: PageConfig["buttons"]["wifi"],
+): boolean {
+  return (
+    wifi.on &&
+    wifi.ssid.trim().length > 0 &&
+    wifiSsidError(wifi.ssid) === undefined &&
+    wifiPasswordError(wifi.password) === undefined
   );
 }
 
@@ -485,6 +516,29 @@ export function pageConfigIssues(
       label: "Announcement",
       message: "Enter the announcement text.",
     });
+  }
+
+  if (b.wifi.on) {
+    if (!b.wifi.ssid.trim()) {
+      issues.push({
+        key: "row-wifi",
+        label: "Wi-Fi",
+        message: "Enter the network name.",
+      });
+    } else if (wifiSsidError(b.wifi.ssid)) {
+      issues.push({
+        key: "row-wifi",
+        label: "Wi-Fi",
+        message: wifiSsidError(b.wifi.ssid) as string,
+      });
+    }
+    if (wifiPasswordError(b.wifi.password)) {
+      issues.push({
+        key: "row-wifi",
+        label: "Wi-Fi",
+        message: wifiPasswordError(b.wifi.password) as string,
+      });
+    }
   }
 
   if (b.call.on) {

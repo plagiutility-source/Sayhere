@@ -36,6 +36,7 @@ import { PayScreen } from "./pay-screen";
 import { ReviewScreen } from "./review-screen";
 import { SocialRow } from "./social-row";
 import { ThanksScreen } from "./thanks-screen";
+import { WifiScreen } from "./wifi-screen";
 
 export type CustomerScreen =
   | "home"
@@ -46,6 +47,7 @@ export type CustomerScreen =
   | "feedback"
   | "thanks"
   | "menu"
+  | "wifi"
   | "hours"
   | "pay"
   | "loyalty";
@@ -237,6 +239,7 @@ export function CustomerPage(props: CustomerPageProps) {
             socials={socials}
             buttons={buttons}
             onOpenMenu={() => setScreen("menu")}
+            onOpenWifi={() => setScreen("wifi")}
             onOpenHours={() => setScreen("hours")}
             onOpenPay={() => setScreen("pay")}
             onOpenLoyalty={() => setScreen("loyalty")}
@@ -315,6 +318,12 @@ export function CustomerPage(props: CustomerPageProps) {
             theme={theme}
             onBack={goHome}
           />
+        ) : screen === "wifi" && effectiveConfig ? (
+          <WifiScreen
+            wifi={effectiveConfig.buttons.wifi}
+            theme={theme}
+            onBack={goHome}
+          />
         ) : screen === "hours" && effectiveConfig ? (
           <HoursScreen
             hours={effectiveConfig.buttons.hours}
@@ -364,6 +373,7 @@ const STUB_TITLES: Record<Exclude<CustomerScreen, "home">, string> = {
   feedback: "Tell us more",
   thanks: "Thank you",
   menu: "Menu",
+  wifi: "Wi-Fi",
   hours: "Hours and contact",
   pay: "Pay",
   loyalty: "Loyalty card",
@@ -383,6 +393,7 @@ export function CustomerHomeScreen({
   socials,
   buttons,
   onOpenMenu = noop,
+  onOpenWifi = noop,
   onOpenHours = noop,
   onOpenPay = noop,
   onOpenLoyalty = noop,
@@ -396,6 +407,7 @@ export function CustomerHomeScreen({
   socials: { key: ReturnType<typeof shownSocialIcons>[number]["key"]; url: string }[];
   buttons: CustomerButton[];
   onOpenMenu?: () => void;
+  onOpenWifi?: () => void;
   onOpenHours?: () => void;
   onOpenPay?: () => void;
   onOpenLoyalty?: () => void;
@@ -470,6 +482,7 @@ export function CustomerHomeScreen({
         businessType={business.business_type}
         theme={theme}
         onOpenMenu={onOpenMenu}
+        onOpenWifi={onOpenWifi}
         onOpenHours={onOpenHours}
         onOpenPay={onOpenPay}
         onOpenLoyalty={onOpenLoyalty}

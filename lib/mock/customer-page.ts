@@ -261,7 +261,8 @@ const demoFullConfig: PageConfig = {
   thank_you: "Thank you for the feedback — we would love to see you again soon!",
   buttons: {
     menu: { on: true, title: "Our menu" },
-    wifi: { on: false, ssid: "", password: "" },
+    // The "full customization" demo also shows guest Wi-Fi (PRD 5.5.7).
+    wifi: { on: true, ssid: "SpiceRoute-Guest", password: "masala2026" },
     hours: {
       on: true,
       phone: "+919876543210",

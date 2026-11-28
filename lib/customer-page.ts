@@ -25,6 +25,7 @@ import {
   isHoursShown,
   isPayShown,
   isReviewDestinationShown,
+  isWifiShown,
   isValidHttpsUrl,
   isValidMapsValue,
   isValidPhone,
@@ -219,13 +220,13 @@ export function limitedMenuCategories(
 
 // ---------------------------------------------------------------------------
 // Shown buttons (computed at render time, never stored — business-rules 11 rule 18).
-// Order is fixed in v1: Menu, Hours and contact, Call, WhatsApp, Directions,
-// Pay now, then custom link buttons (PRD 5.5.5). Wi-Fi is Phase 4B-D and is
-// not built.
+// Order is fixed in v1: Menu, Wi-Fi, Hours and contact, Call, WhatsApp,
+// Directions, Pay now, then custom link buttons (PRD 5.5.5).
 // ---------------------------------------------------------------------------
 
 export type CustomerButtonKind =
   | "menu"
+  | "wifi"
   | "hours"
   | "call"
   | "whatsapp"
@@ -241,7 +242,7 @@ export type CustomerButton = {
   /** Direct action (Call / WhatsApp / Directions / custom link). */
   href?: string;
   /** In-page screen this button opens. */
-  screen?: "menu" | "hours" | "pay" | "loyalty";
+  screen?: "menu" | "wifi" | "hours" | "pay" | "loyalty";
 };
 
 /** The menu title shown to customers: the owner's title else the type label. */
@@ -269,6 +270,15 @@ export function shownButtons(
       kind: "menu",
       label: menuTitle(config, businessType),
       screen: "menu",
+    });
+  }
+  // Guest Wi-Fi (PRD 5.5.7): shown only when on AND the network is named.
+  if (isWifiShown(b.wifi)) {
+    buttons.push({
+      key: "wifi",
+      kind: "wifi",
+      label: "Wi-Fi",
+      screen: "wifi",
     });
   }
   if (b.hours.on && isHoursShown(b.hours)) {

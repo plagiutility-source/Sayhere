@@ -19,6 +19,7 @@ import {
   mockAddLocation,
   mockRegenerateReviewLink,
   reviewUrlFor,
+  shortLink,
   type LocationOwner,
   type MockLocation,
 } from "@/lib/mock/locations";
@@ -332,13 +333,16 @@ function ReviewLinksPanel({
             <p className="text-[12px] text-ink-muted">
               Your review link — share it anywhere
             </p>
+            {/* Owners only need the short branded link in the UI; the full
+                working URL is what opens and what Copy puts on the clipboard. */}
             <a
               href={publicUrl}
               target="_blank"
               rel="noreferrer"
-              className="block break-all text-[13px] font-medium text-brand-blue hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
+              title={publicUrl}
+              className="mt-0.5 block truncate text-[13px] font-medium text-brand-blue hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
             >
-              {publicUrl}
+              {shortLink(location.slug)}
             </a>
           </div>
           <CopyButton value={publicUrl} label="Copy review link" />

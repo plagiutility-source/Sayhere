@@ -19,6 +19,7 @@ import {
   PhoneIcon,
   StarIcon,
   WhatsAppIcon,
+  WifiIcon,
   WorldIcon,
   XIcon,
   YouTubeIcon,
@@ -40,6 +41,8 @@ import {
   MAX_REVIEW_DESTINATIONS,
   MAX_REVIEW_SITE_LABEL_LENGTH,
   MAX_UPI_ID_LENGTH,
+  MAX_WIFI_PASSWORD_LENGTH,
+  MAX_WIFI_SSID_LENGTH,
   payeeNameError,
   phoneError,
   REVIEW_PLATFORM_LABELS,
@@ -48,6 +51,8 @@ import {
   reviewSiteLabel,
   socialLinkError,
   upiIdError,
+  wifiPasswordError,
+  wifiSsidError,
 } from "@/lib/validation/page-config";
 import { MAX_CUSTOM_LINK_LABEL_LENGTH } from "@/lib/customer-page";
 import type { AiImageAllowance } from "@/lib/mock/plans";
@@ -67,13 +72,13 @@ function badgeFor(on: boolean, valueEmpty: boolean, error?: string): ItemBadge {
 
 // ---------------------------------------------------------------------------
 // Suggested chips (PRD 5.5.9): chips only — clicking scrolls to and highlights
-// the row; it NEVER auto-enables anything. Wi-Fi is omitted because it is
-// Phase 4B-D and has no row in 1F.
+// the row; it NEVER auto-enables anything.
 // ---------------------------------------------------------------------------
 
 const SUGGESTIONS: Record<BusinessType, { label: string; target: string }[]> = {
   cafe: [
     { label: "Menu", target: "row-menu" },
+    { label: "Wi-Fi", target: "row-wifi" },
     { label: "Hours and contact", target: "row-hours" },
     { label: "Directions", target: "row-directions" },
     { label: "Instagram", target: "row-instagram" },
@@ -87,6 +92,7 @@ const SUGGESTIONS: Record<BusinessType, { label: string; target: string }[]> = {
   ],
   hotel: [
     { label: "Menu", target: "row-menu" },
+    { label: "Wi-Fi", target: "row-wifi" },
     { label: "Hours and contact", target: "row-hours" },
     { label: "Call", target: "row-call" },
     { label: "Directions", target: "row-directions" },
@@ -328,6 +334,55 @@ export function ButtonsSection({
         {loyaltyIncluded ? (
           <LoyaltyRow on={loyaltyOn} onToggle={onToggleLoyalty} />
         ) : null}
+
+        <EditorItemRow
+          id="row-wifi"
+          icon={<WifiIcon size={18} />}
+          name="Wi-Fi"
+          badge={badgeFor(
+            b.wifi.on,
+            !b.wifi.ssid.trim(),
+            wifiSsidError(b.wifi.ssid) ?? wifiPasswordError(b.wifi.password),
+          )}
+          on={b.wifi.on}
+          onToggle={(next) =>
+            onPatchButtons({ wifi: { ...b.wifi, on: next } })
+          }
+          helper="Guests tap this button to see the network name and password."
+          highlight={highlight === "row-wifi"}
+        >
+          <div className="flex flex-col gap-3">
+            <Input
+              label="Network name (SSID)"
+              value={b.wifi.ssid}
+              maxLength={MAX_WIFI_SSID_LENGTH} /* security 4C: 32 chars */
+              autoComplete="off"
+              onChange={(event) =>
+                onPatchButtons({
+                  wifi: { ...b.wifi, ssid: event.target.value },
+                })
+              }
+              error={wifiSsidError(b.wifi.ssid)}
+            />
+            <Input
+              label="Password"
+              value={b.wifi.password}
+              maxLength={MAX_WIFI_PASSWORD_LENGTH} /* security 4C: 63 chars */
+              autoComplete="off"
+              onChange={(event) =>
+                onPatchButtons({
+                  wifi: { ...b.wifi, password: event.target.value },
+                })
+              }
+              error={wifiPasswordError(b.wifi.password)}
+              hint="Leave empty for an open network."
+            />
+            <p className="rounded-control bg-amber-50 px-3 py-2 text-[12px] text-amber-800">
+              Anyone who opens your customer page can see this password. Never
+              reuse a personal or admin password.
+            </p>
+          </div>
+        </EditorItemRow>
 
         <MenuRow
           slug={slug}

@@ -77,6 +77,8 @@ import {
   MAX_REVIEW_DESTINATIONS,
   MAX_REVIEW_SITE_LABEL_LENGTH,
   MAX_UPI_ID_LENGTH,
+  MAX_WIFI_PASSWORD_LENGTH,
+  MAX_WIFI_SSID_LENGTH,
 } from "@/lib/validation/page-config";
 import {
   MAX_BUSINESS_NAME_LENGTH,
@@ -849,8 +851,8 @@ export function sanitizePageConfig(raw: unknown): PageConfig | null {
       },
       wifi: {
         on: wifi.on === true,
-        ssid: safeText(wifi.ssid, 100),
-        password: safeText(wifi.password, 100),
+        ssid: safeText(wifi.ssid, MAX_WIFI_SSID_LENGTH),
+        password: safeText(wifi.password, MAX_WIFI_PASSWORD_LENGTH),
       },
       hours: {
         on: hours.on === true,

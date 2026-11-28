@@ -11,6 +11,7 @@ import {
   MapIcon,
   PhoneIcon,
   WhatsAppIcon,
+  WifiIcon,
 } from "./icons";
 
 /** Automatic icon per button (and per business type for Menu). No picker. */
@@ -29,6 +30,8 @@ function ButtonIcon({
       ) : (
         <BusinessLogo type={businessType} size={26} />
       );
+    case "wifi":
+      return <WifiIcon size={26} />;
     case "hours":
       return <ClockIcon size={26} />;
     case "call":
@@ -60,6 +63,7 @@ type ButtonGridProps = {
   businessType: BusinessType;
   theme: BrandTheme;
   onOpenMenu: () => void;
+  onOpenWifi: () => void;
   onOpenHours: () => void;
   onOpenPay: () => void;
   onOpenLoyalty: () => void;
@@ -74,6 +78,7 @@ export function ButtonGrid({
   businessType,
   theme,
   onOpenMenu,
+  onOpenWifi,
   onOpenHours,
   onOpenPay,
   onOpenLoyalty,
@@ -117,7 +122,9 @@ export function ButtonGrid({
             onClick={
               button.screen === "menu"
                 ? onOpenMenu
-                : button.screen === "hours"
+                : button.screen === "wifi"
+                  ? onOpenWifi
+                  : button.screen === "hours"
                   ? onOpenHours
                   : button.screen === "loyalty"
                     ? onOpenLoyalty

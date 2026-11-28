@@ -56,6 +56,7 @@ const SCREENS: CustomerScreen[] = [
   "feedback",
   "thanks",
   "menu",
+  "wifi",
   "hours",
   "pay",
   "loyalty",
