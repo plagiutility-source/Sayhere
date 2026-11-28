@@ -10,9 +10,10 @@
 
 import type { BusinessType } from "@/lib/brand/tokens";
 import type { ColorSource } from "@/lib/brand/theme";
+import type { PageConfig, SocialLinks } from "@/lib/mock/customer-page";
 
 import { createClient } from "./client";
-import type { Database } from "./database.types";
+import type { Database, Json } from "./database.types";
 
 export type BusinessSettingsPatch = {
   name?: string;
@@ -64,6 +65,42 @@ export async function saveLocationReviewLink(
     .from("review_pages")
     .update({ google_review_url: googleReviewUrl })
     .eq("id", pageId);
+
+  return error ? { ok: false, message: describe(error) } : { ok: true };
+}
+
+/**
+ * Saves one location's customer-page content. The version is bumped only by
+ * this write, so a later feature can detect stale drafts.
+ */
+export async function saveCustomerPage(
+  pageId: string,
+  pageConfig: PageConfig,
+  currentVersion: number,
+): Promise<WriteResult> {
+  const supabase = createClient();
+  const { error } = await supabase
+    .from("review_pages")
+    .update({
+      page_config: pageConfig as unknown as Json,
+      page_config_version: currentVersion + 1,
+      page_updated_at: new Date().toISOString(),
+    })
+    .eq("id", pageId);
+
+  return error ? { ok: false, message: describe(error) } : { ok: true };
+}
+
+/** Social icons are business-wide, so they live on the `businesses` row. */
+export async function saveBusinessSocialLinks(
+  businessId: string,
+  socialLinks: SocialLinks,
+): Promise<WriteResult> {
+  const supabase = createClient();
+  const { error } = await supabase
+    .from("businesses")
+    .update({ social_links: socialLinks as unknown as Json })
+    .eq("id", businessId);
 
   return error ? { ok: false, message: describe(error) } : { ok: true };
 }

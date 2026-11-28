@@ -141,12 +141,18 @@ export type PublicPagePayload = {
     secondary_color: string | null;
     google_review_url: string | null;
     social_links: Json | null;
+    /** Used for "Open now" and the announcement end date. */
+    time_zone: string;
+    /** Decides the menu item limit the public page renders. */
+    plan: BusinessRow["plan"];
   };
   page: {
     slug: string;
     location_name: string | null;
+    /** Null while `page_custom_hidden` is true. */
     page_config: Json | null;
     page_config_version: number;
+    page_custom_hidden: boolean;
   };
 };
 

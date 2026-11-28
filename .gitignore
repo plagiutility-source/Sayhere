@@ -30,3 +30,6 @@ next-env.d.ts
 /freebuff-sites-build/
 /.open-next/
 /.wrangler/
+
+# Local dev server log
+.dev.log

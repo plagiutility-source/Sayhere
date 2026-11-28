@@ -3,46 +3,35 @@
 
 /**
  * `/customer-page` editor (PRD.md 5.5.2/5.5.3, ui-spec 2.1-2.6, business-rules
- * section 11). FRONTEND ONLY (Stage 1): the live preview renders the real 1D
- * public components from React state, Save writes to the in-memory mock store
- * (`lib/mock/customer-page.ts`), and Reset/Discard/guards are UI-only.
- *
- * The button rows, social icon rows and menu builder are added in T3/T4; in
- * this task the left column already renders the sections, the locked "Review
- * buttons" row and the empty groups so the layout and the Save/Discard/Reset
- * plumbing are real.
+ * section 11). The locations, their saved page content and the business-wide
+ * social icons come from the server; Save writes `review_pages.page_config`
+ * (bumping its version) and `businesses.social_links` through RLS, and the live
+ * page reads the same rows through the guest RPC.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { MAX_CUSTOM_LINKS } from "@/lib/customer-page";
-import { getDashboardMock, type DashboardMock } from "@/lib/mock/dashboard";
-import { resolveDemoScenario, type DemoScenario } from "@/lib/mock/demo";
 import {
   emptyPageConfig,
-  getMockPageConfig,
-  getMockSocialLinks,
-  isPageCustomHidden,
-  mockReviewPages,
-  saveMockPageConfig,
-  saveMockSocialLinks,
   type MenuConfig,
   type PageConfig,
   type PageConfigContent,
   type ReviewDestination,
   type SocialLinks,
 } from "@/lib/mock/customer-page";
-import { reviewUrlFor, type MockLocation } from "@/lib/mock/locations";
+import { reviewUrlFor } from "@/lib/mock/locations";
 import { limitLabel } from "@/lib/mock/plans";
-// MOCK ONLY, removed in Stage 4: the editor's Save persists the page content to
-// localStorage so the live page (new tab) and reloads show it.
-import {
-  getStoredPageData,
-  saveStoredPageData,
-  subscribePageStorage,
-} from "@/lib/mock/store";
 import { clearMenuDocument } from "@/lib/mock/menu-document";
-import { useMockBusiness, useMockLocations } from "@/lib/use-business";
+import { normalizePageConfig } from "@/lib/supabase/page-config";
+import type {
+  CustomerPageEditorData,
+  EditorLocation,
+} from "@/lib/supabase/screens";
+import {
+  saveBusinessSocialLinks,
+  saveCustomerPage,
+} from "@/lib/supabase/writes";
 import {
   menuLimitIssue,
   namedMenuItemCount,
@@ -64,72 +53,57 @@ import { SectionError } from "./section-error";
 
 const DISCARD_MESSAGE = "Discard changes?";
 
-export function CustomerPageEditor() {
-  const searchParams = useSearchParams();
-  const scenario = resolveDemoScenario(searchParams.get("demo"));
-  const mock = useMemo(() => getDashboardMock(scenario), [scenario]);
-  // MOCK ONLY, removed in Stage 4: the location list follows the shared
-  // business profile, so the editor edits the slugs the owner actually has.
-  const locations = useMockLocations(scenario);
+export function CustomerPageEditor({ data }: { data: CustomerPageEditorData }) {
+  const locations = data.locations;
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [retried, setRetried] = useState(false);
   const selected = locations.find((row) => row.id === selectedId) ?? locations[0];
 
-  if (mock.loading) return <EditorShellSkeleton />;
-
-  if (mock.error && !retried) {
+  if (!selected) {
     return (
       <div>
         <h1 className="text-[20px] font-medium leading-[1.3] text-ink">
           Customer page
         </h1>
-        <SectionError label="the editor" onRetry={() => setRetried(true)} />
+        <p className="mt-2 text-[13px] text-ink-muted">
+          Add a location first — every customer page belongs to a location.
+        </p>
       </div>
     );
   }
 
-  if (!selected) return null; // The mock always has at least one location.
-
   return (
     <EditorForLocation
-      // Remount per scenario/location so the draft re-initialises cleanly.
-      key={`${scenario}:${selected.id}`}
-      scenario={scenario}
-      mock={mock}
+      // Remount per location so the draft re-initialises cleanly.
+      key={selected.id}
+      business={data.business}
       location={selected}
       locations={locations}
-      hiddenByAdmin={isPageCustomHidden(scenario)}
       onSelectLocation={setSelectedId}
     />
   );
 }
 
 function EditorForLocation({
-  scenario,
-  mock,
+  business,
   location,
   locations,
-  hiddenByAdmin,
   onSelectLocation,
 }: {
-  scenario: DemoScenario;
-  mock: DashboardMock;
-  location: MockLocation;
-  locations: MockLocation[];
-  hiddenByAdmin: boolean;
+  business: CustomerPageEditorData["business"];
+  location: EditorLocation;
+  locations: EditorLocation[];
   onSelectLocation: (id: string) => void;
 }) {
-  // MOCK ONLY, removed in Stage 4: the editor follows the shared business
-  // profile (localStorage) on top of the café base; the location supplies the
-  // slug and the effective Google review link. Social icons are business-level.
-  const business = useMockBusiness(mockReviewPages.cafe01.business);
-  const plan = mock.plan;
+  const router = useRouter();
+  const plan = business.plan;
+  const hiddenByAdmin = location.page_custom_hidden;
 
-  const initialConfig =
-    getMockPageConfig(scenario, location.id) ?? emptyPageConfig();
+  const initialConfig = pageContent(
+    normalizePageConfig(location.page_config) ?? emptyPageConfig(),
+  );
   const initialDraft = pageContent(initialConfig);
-  const initialSocials = cloneSocials(getMockSocialLinks(scenario));
+  const initialSocials = cloneSocials(business.social_links);
   const [draftConfig, setDraftConfig] = useState<PageConfigContent>(() =>
     cloneContent(initialDraft),
   );
@@ -142,23 +116,8 @@ function EditorForLocation({
   const [savedSocials, setSavedSocials] = useState<SocialLinks>(() =>
     cloneSocials(initialSocials),
   );
-  // MOCK ONLY, removed in Stage 4: content saved earlier for this slug wins
-  // over the scenario default. Read after mount (localStorage is client-only)
-  // so the server render and hydration use the scenario default.
-  useEffect(() => {
-    const stored = getStoredPageData(location.slug);
-    if (!stored) return;
-    const config = stored.page_config ?? emptyPageConfig();
-    const nextConfig = pageContent(config);
-    const nextSocials = cloneSocials(
-      stored.social_links ?? getMockSocialLinks(scenario),
-    );
-    setDraftConfig(nextConfig);
-    setSavedConfig(cloneContent(nextConfig));
-    setDraftSocials(nextSocials);
-    setSavedSocials(cloneSocials(nextSocials));
-  }, [location.slug, scenario]);
   const [status, setStatus] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
@@ -167,41 +126,6 @@ function EditorForLocation({
   const anyDirty =
     JSON.stringify(draftConfig) !== JSON.stringify(savedConfig) ||
     JSON.stringify(draftSocials) !== JSON.stringify(savedSocials);
-
-  // Latest dirty value for the storage listener, which can fire between
-  // renders. A second dashboard tab must never overwrite edits in this one,
-  // including edits on the page that is not currently visible.
-  const dirtyRef = useRef(false);
-  useEffect(() => {
-    dirtyRef.current = anyDirty;
-  }, [anyDirty]);
-
-  // A Save in another dashboard tab updates localStorage. Reflect it here:
-  // never clobber unsaved edits, but move the saved baseline so Discard loads
-  // the latest version.
-  useEffect(() => {
-    return subscribePageStorage(() => {
-      const stored = getStoredPageData(location.slug);
-      const fallbackConfig =
-        getMockPageConfig(scenario, location.id) ?? emptyPageConfig();
-      const nextConfig = pageContent(stored?.page_config ?? fallbackConfig);
-      const nextSocials = cloneSocials(
-        stored?.social_links ?? getMockSocialLinks(scenario),
-      );
-
-      setSavedConfig(cloneContent(nextConfig));
-      setSavedSocials(cloneSocials(nextSocials));
-      if (dirtyRef.current) {
-        setStatus(
-          "Another tab saved changes. Your unsaved edits are still here — Discard to load the latest.",
-        );
-        return;
-      }
-      setDraftConfig(nextConfig);
-      setDraftSocials(nextSocials);
-      setStatus("Updated with changes saved in another tab.");
-    });
-  }, [location.slug, location.id, scenario]);
 
   // Rules 11.17: Save is blocked while an On item is empty or invalid, and
   // 11.5: after a downgrade Save is blocked until the menu fits the plan limit
@@ -299,26 +223,42 @@ function EditorForLocation({
     };
   }, [anyDirty]);
 
-  function handleSave(): boolean {
-    const config = cloneContent(draftConfig);
-    saveMockPageConfig(scenario, location.id, config);
-    saveMockSocialLinks(scenario, cloneSocials(draftSocials));
-    // MOCK ONLY: the live pages read this store after mount.
-    const result = saveStoredPageData(location.slug, {
-      page_config: config,
-      social_links: cloneSocials(draftSocials),
-    });
-    setSavedConfig(cloneContent(draftConfig));
-    setSavedSocials(cloneSocials(draftSocials));
-    setStatus(
-      result.ok
-        ? "Saved. Every open live tab is up to date."
-        : "Saved for this session only — it will not survive a reload.",
+  async function handleSave(): Promise<boolean> {
+    const config = cloneContent(draftConfig) as PageConfig;
+    const socials = cloneSocials(draftSocials);
+
+    setSaving(true);
+    const pageResult = await saveCustomerPage(
+      location.id,
+      config,
+      location.page_config_version,
     );
-    return result.ok;
+    // Social icons are business-wide, so they save to the business row — but
+    // only after the page itself saved, so a blocked page never half-writes.
+    const socialResult = pageResult.ok
+      ? await saveBusinessSocialLinks(business.id, socials)
+      : pageResult;
+    setSaving(false);
+
+    if (!pageResult.ok) {
+      setStatus(`Could not save: ${pageResult.message}`);
+      return false;
+    }
+
+    setSavedConfig(cloneContent(draftConfig));
+    if (socialResult.ok) {
+      setSavedSocials(cloneSocials(draftSocials));
+      setStatus("Saved. The live page is up to date.");
+    } else {
+      setStatus(
+        `Page saved, but the social icons could not be: ${socialResult.message}`,
+      );
+    }
+    router.refresh();
+    return true;
   }
 
-  function handleViewLive(event: React.MouseEvent<HTMLAnchorElement>) {
+  async function handleViewLive(event: React.MouseEvent<HTMLAnchorElement>) {
     event.preventDefault();
     if (anyDirty) {
       if (saveBlocked) {
@@ -327,7 +267,7 @@ function EditorForLocation({
         );
         return;
       }
-      if (!handleSave()) return;
+      if (!(await handleSave())) return;
     }
     window.open(liveHref, "_blank", "noopener,noreferrer");
   }
@@ -338,38 +278,48 @@ function EditorForLocation({
     setStatus("Changes discarded.");
   }
 
-  function handleReset() {
-    const empty = pageContent(emptyPageConfig());
-    saveMockPageConfig(scenario, location.id, empty);
+  async function handleReset() {
+    const empty = cloneContent(pageContent(emptyPageConfig()));
     // The uploaded whole menu belongs to this page, so a reset removes it too.
     void clearMenuDocument(location.slug);
-    const result = saveStoredPageData(location.slug, {
-      page_config: empty,
-      social_links: {},
-    });
+
+    setSaving(true);
+    const result = await saveCustomerPage(
+      location.id,
+      empty as PageConfig,
+      location.page_config_version,
+    );
+    const socialResult = result.ok
+      ? await saveBusinessSocialLinks(business.id, {})
+      : result;
+    setSaving(false);
+
+    if (!result.ok) {
+      setStatus(`Could not reset: ${result.message}`);
+      return;
+    }
+
     setDraftConfig(cloneContent(empty));
     setSavedConfig(cloneContent(empty));
-    setDraftSocials({});
-    setSavedSocials({});
+    if (socialResult.ok) {
+      setDraftSocials({});
+      setSavedSocials({});
+      setStatus("Reset this page to default.");
+    } else {
+      setStatus(
+        `Page reset, but the social icons could not be cleared: ${socialResult.message}`,
+      );
+    }
     setResetOpen(false);
-    setStatus(
-      result.ok
-        ? "Reset this page to default."
-        : "Reset for this session only — it will not survive a reload.",
-    );
+    router.refresh();
   }
 
   function handleCopyFromOther() {
     if (!otherLocation) return;
-    const storedOther = getStoredPageData(otherLocation.slug);
     const source =
-      storedOther?.page_config ??
-      getMockPageConfig(scenario, otherLocation.id) ??
-      emptyPageConfig();
-    const sourceSocials =
-      storedOther?.social_links ?? getMockSocialLinks(scenario);
+      normalizePageConfig(otherLocation.page_config) ?? emptyPageConfig();
+    // Social icons are business-wide, so only the page content is copied.
     setDraftConfig(pageContent(source));
-    setDraftSocials(cloneSocials(sourceSocials));
     setCopyOpen(false);
     setStatus(`Copied the page from ${otherLocation.location_name}.`);
   }
@@ -386,7 +336,7 @@ function EditorForLocation({
   const preview = (
     <CustomerPagePreview
       slug={location.slug}
-      business={business}
+      business={{ ...business, plan: plan.id }}
       config={draftConfig}
       socials={draftSocials}
       reviewUrl={reviewUrl}
@@ -430,12 +380,12 @@ function EditorForLocation({
 
             <button
               type="button"
-              onClick={handleSave}
-              disabled={!anyDirty || saveBlocked}
+              onClick={() => void handleSave()}
+              disabled={!anyDirty || saveBlocked || saving}
               title="Save the customer page settings."
               className="inline-flex h-10 items-center rounded-control bg-brand-blue px-3 text-[13px] font-medium text-white hover:bg-brand-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Save changes
+              {saving ? "Saving…" : "Save changes"}
             </button>
             <button
               type="button"
