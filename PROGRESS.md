@@ -935,7 +935,9 @@ The agent cannot do these. Mark each `[BLOCKED: waiting on owner/Google]` and co
 - [ ] `[BLOCKED]` Decide entity type; business must be registered in India (or start as Individual) (owner)
 - [ ] `[BLOCKED]` Gather documents: PANs, registration proof, bank details, owner KYC, beneficial-ownership declaration (owner)
 - [ ] `[BLOCKED]` Create Cashfree account with a unique email; ask the payment expert to enable Subscription Payments (autopay) and whether the PCI-DSS AOC is needed for SaaS (owner)
-- [ ] `[BLOCKED]` Supply legal business name, support email, valid phone number and address for the public pages (owner)
+- [x] Support email (`vextrotech.media@gmail.com`) and phone (`+91 91379 32519`) supplied 2026-11-28
+  and published on `/contact`, the footer and the legal pages
+- [ ] `[BLOCKED]` Supply legal business name, registered address and country for the public pages (owner)
 - [ ] `[BLOCKED]` After website audit and activation: production keys, webhook URL, test payment and refund (owner)
 
 ## Phase 1: Foundation
@@ -1280,7 +1282,9 @@ the merge.
 - Governing-law jurisdiction for legal pages
 - Production domain name (replace yourapp.com / syehere.co placeholders); Google verification needs it final
 - Which verified Google Business Profile (your own or a client's) is used for the Basic API Access application
-- Support email address on the production domain (shown on the consent screen and homepage)
+- DECIDED (2026-11-28): support email `vextrotech.media@gmail.com` and phone `+91 91379 32519`
+  (shown on the consent screen, `/contact`, the footer and the legal pages); a domain email on the
+  production domain is still preferred once it exists
 - Data retention wording for Google data on disconnect (number of days in the Privacy Policy)
 - Turso backup / point-in-time restore plan and a restore test
 - DECIDED (2026-09-30): support contacts the owner by email or phone call within 48 hours and guides them through Connect Google; it still needs the Google approvals in google-approval.md first
@@ -2011,4 +2015,12 @@ the merge.
   is inline SVG, so no icon package was added. Plan rows now show limits only; `loyaltyPlanLabel()`
   was removed as dead code. Docs updated (PRD section 4, business-rules section 1). Checks: typecheck
   clean, pricing-check all pass, `/`, `/pricing` and `/billing` return 200 with all seven rows.
+
+- 2026-11-28 — Support contacts published (owner decision): `lib/mock/site.ts` now carries the real
+  support email (`vextrotech.media@gmail.com`) and phone (`+91 91379 32519`) where brackets used to be,
+  so `/contact`, the footer of every public page, the error/404 pages, `/refund-policy` and the homepage
+  show them; `/contact` also states the reply expectation for each channel. The privacy page,
+  `privacy-policy.md` and the `google-approval.md` draft notice use the same address for privacy and
+  deletion requests. Registered business name, registered address and country remain brackets on
+  purpose (still open with the owner for Cashfree activation).
 

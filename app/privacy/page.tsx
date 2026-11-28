@@ -34,7 +34,7 @@ export default function PrivacyPolicyPage() {
         <p>
           Syehere (&quot;we&quot;, &quot;us&quot;) is operated by [LEGAL NAME /
           BUSINESS NAME], [REGISTERED ADDRESS], [COUNTRY]. Contact for privacy
-          questions and requests: [SUPPORT EMAIL].
+          questions and requests: vextrotech.media@gmail.com.
         </p>
       </LegalSection>
 
@@ -143,7 +143,7 @@ export default function PrivacyPolicyPage() {
             can disconnect in Settings, or revoke access at any time in your
             Google Account permissions. On disconnect or account deletion we
             delete stored tokens (and stored review data, if any) within [X]
-            days. Contact: [support email].
+            days. Contact: vextrotech.media@gmail.com.
           </p>
         </div>
 
@@ -293,7 +293,7 @@ export default function PrivacyPolicyPage() {
         <p>
           You can access, correct or delete your data, withdraw consent, and
           disconnect Google at any time in Settings. Customers can ask the
-          business, or us at [SUPPORT EMAIL], to delete feedback they submitted.
+          business, or us at vextrotech.media@gmail.com, to delete feedback they submitted.
           We respond within [X] days. [Lawyer to add the rights and
           grievance-officer details the DPDP Act and other applicable laws
           require, including a named grievance contact.]
@@ -327,8 +327,8 @@ export default function PrivacyPolicyPage() {
 
       <LegalSection id="contact" heading="13. Contact">
         <p>
-          [LEGAL NAME], [ADDRESS], [SUPPORT EMAIL], [GRIEVANCE OFFICER NAME AND
-          EMAIL].
+          [LEGAL NAME], [ADDRESS], vextrotech.media@gmail.com, [GRIEVANCE OFFICER
+          NAME AND EMAIL].
         </p>
       </LegalSection>
     </LegalPage>

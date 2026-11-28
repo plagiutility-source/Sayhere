@@ -18,13 +18,13 @@ const channels = [
     label: "Email support",
     value: site.supportEmail,
     href: `mailto:${site.supportEmail}`,
-    note: "Account, billing, review funnel and Google connection questions.",
+    note: "Accounts, billing, your review funnel, the Google connection and data requests. We reply within one working day.",
   },
   {
     label: "Phone",
     value: site.supportPhone,
     href: `tel:${site.supportPhone.replace(/[^+\d]/g, "")}`,
-    note: "Urgent account or billing questions; our team can call you back.",
+    note: "Urgent account or billing issues. If we miss your call, we return it the same working day.",
   },
 ];
 

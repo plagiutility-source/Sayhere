@@ -135,7 +135,7 @@ Add to the Privacy Policy:
 > Google Gemini). They process it only to generate the reply and are not permitted to use it to
 > train their models. You can disconnect in Settings, or revoke access at any time in your Google
 > Account permissions. On disconnect or account deletion we delete stored tokens (and stored review
-> data, if any) within [X] days. Contact: [support email].
+> data, if any) within [X] days. Contact: vextrotech.media@gmail.com.
 
 In-product notice above the Connect button (short version):
 > "Syehere will read your Google reviews and post replies for the location you choose. We only use

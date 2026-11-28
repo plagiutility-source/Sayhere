@@ -1,16 +1,15 @@
 /**
  * Site-level mock data: product name, contact details and the public page links.
  *
- * Every business/contact value here is a PLACEHOLDER on purpose. The real
- * registered business name, support email, phone number, registered address and
- * production domain are owner decisions listed as open items in PROGRESS.md
- * ("Open decisions"), and Cashfree cannot activate the account until they are
- * supplied. This is frontend-only mock data for Stage 1; wire it to real config
- * in a later stage.
+ * The support email and phone are the owner's published contacts (supplied
+ * 2026-11-28) and appear on every public page. The registered business name,
+ * registered address, country and production domain are still owner decisions
+ * listed as open items in PROGRESS.md ("Open decisions"), and Cashfree cannot
+ * activate the account until they are supplied. This is frontend-only mock data
+ * for Stage 1; wire it to real config in a later stage.
  *
- * NEVER replace these with a plausible-looking real name, phone number or
- * address. Keep the [BRACKET] form so unfinished values stay visible on the
- * page until the owner fills them in.
+ * Keep the remaining [BRACKET] placeholders exactly as they are: never replace
+ * them with a plausible-looking name, phone number or address.
  */
 
 export const site = {
@@ -19,11 +18,14 @@ export const site = {
   description:
     "Syehere turns one QR scan into more Google reviews — with a fair choice on every scan: post publicly, or message the owner privately.",
 
-  // Owner-supplied values (PROGRESS.md "Open decisions"). Brackets are
-  // deliberate: do not invent these.
+  // Published support contacts (owner-supplied 2026-11-28). Both are shown on
+  // /contact, in the footer of every public page and in the legal pages.
+  supportEmail: "vextrotech.media@gmail.com",
+  supportPhone: "+91 91379 32519",
+
+  // Owner-supplied values still pending (PROGRESS.md "Open decisions").
+  // Brackets are deliberate: do not invent these.
   legalBusinessName: "[REGISTERED BUSINESS NAME]",
-  supportEmail: "[SUPPORT EMAIL]",
-  supportPhone: "[SUPPORT PHONE]",
   registeredAddress: "[REGISTERED ADDRESS]",
   country: "[COUNTRY]",
   domain: "[PRODUCTION DOMAIN]",

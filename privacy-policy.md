@@ -7,7 +7,7 @@ Last updated: [DATE]
 
 ## 1. Who we are
 Syehere ("we", "us") is operated by [LEGAL NAME / BUSINESS NAME], [REGISTERED ADDRESS], [COUNTRY].
-Contact for privacy questions and requests: [SUPPORT EMAIL].
+Contact for privacy questions and requests: vextrotech.media@gmail.com.
 
 ## 2. Who this covers
 - **Business owners** who sign up to Syehere ("you").
@@ -74,7 +74,7 @@ HTTPS everywhere, encrypted Google tokens (AES-256-GCM), access controls that ke
 **Data breach:** if a personal data breach affects you we will notify affected users and the authorities as required by applicable law [lawyer to confirm exact timelines and wording under the DPDP Act].
 
 ## 9. Your rights and choices
-You can access, correct or delete your data, withdraw consent, and disconnect Google at any time in Settings. Customers can ask the business, or us at [SUPPORT EMAIL], to delete feedback they submitted. We respond within [X] days. [Lawyer to add the rights and grievance-officer details the DPDP Act and other applicable laws require, including a named grievance contact.]
+You can access, correct or delete your data, withdraw consent, and disconnect Google at any time in Settings. Customers can ask the business, or us at vextrotech.media@gmail.com, to delete feedback they submitted. We respond within [X] days. [Lawyer to add the rights and grievance-officer details the DPDP Act and other applicable laws require, including a named grievance contact.]
 
 ## 10. Cookies
 We use only strictly necessary cookies: a secure login session cookie (and a separate one for admin staff). We do not use advertising cookies. [If you later add analytics, update this section and add a consent notice.]
@@ -86,4 +86,4 @@ Syehere is for businesses and is not directed at children under [18 / local age]
 We will post updates here with a new date, and notify owners by email for material changes, especially anything affecting how Google user data is used.
 
 ## 13. Contact
-[LEGAL NAME], [ADDRESS], [SUPPORT EMAIL], [GRIEVANCE OFFICER NAME AND EMAIL].
+[LEGAL NAME], [ADDRESS], vextrotech.media@gmail.com, [GRIEVANCE OFFICER NAME AND EMAIL].
