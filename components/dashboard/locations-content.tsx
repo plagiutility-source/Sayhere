@@ -3,30 +3,26 @@
 /**
  * `/locations` (PRD.md 5 and 5.3, business-rules.md 1 and 9).
  *
- * FRONTEND ONLY (Stage 1): the locations list and the Review links panel run on
- * `lib/mock/locations.ts`. The reception QR is real and scannable for every
- * business type and plan (it opens `/r/<slug>`); the PNG/PDF/SVG download
- * buttons are still disabled until later stages.
+ * Every location is a real `review_pages` row: the list comes from the server,
+ * adding a location inserts a row with its own permanent slug, and regenerating
+ * a review link updates that row in place. The database trigger enforces the
+ * plan's location limit and RLS limits writes to owners and admins. The PNG/PDF/
+ * SVG download buttons are still disabled until later stages.
  */
 
-import { useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { getBrandTheme, type BrandTheme } from "@/lib/brand/theme";
 import { Input } from "@/components/input";
-import { getDashboardMock } from "@/lib/mock/dashboard";
-import { resolveDemoScenario, type DemoScenario } from "@/lib/mock/demo";
 import {
-  mockAddLocation,
-  mockRegenerateReviewLink,
   reviewUrlFor,
   shortLink,
-  type LocationOwner,
   type MockLocation,
 } from "@/lib/mock/locations";
-import type { BusinessProfile } from "@/lib/mock/store";
 import { useOrigin } from "@/lib/use-origin";
 import { limitLabel } from "@/lib/mock/plans";
-import { useMockBusiness, useMockLocations } from "@/lib/use-business";
+import type { LocationsBusiness, LocationsData } from "@/lib/supabase/screens";
+import { createLocation, saveLocationReviewLink } from "@/lib/supabase/writes";
 import { CategoryLockBadge } from "@/components/category/category-lock-badge";
 import { QrPrintDialog } from "./qr-print-dialog";
 import { ReceptionQr } from "./reception-qr";
@@ -43,26 +39,15 @@ import { Modal } from "./modal";
  */
 const MAX_LOCATION_NAME_LENGTH = 100;
 
-export function LocationsContent() {
-  const searchParams = useSearchParams();
+export function LocationsContent({ data }: { data: LocationsData }) {
+  const router = useRouter();
   // The public URL a real customer opens; `""` until the client knows the origin.
   const origin = useOrigin();
-  const scenario = resolveDemoScenario(searchParams.get("demo"));
-  const mock = useMemo(() => getDashboardMock(scenario), [scenario]);
-  const live = scenario !== "long-name";
-  // MOCK ONLY, removed in Stage 4: the QR placeholder colour follows the
-  // shared business profile.
-  const business = useMockBusiness(mock.business, live);
+  const business = data.business;
   const theme = getBrandTheme(business);
-  const plan = mock.plan;
+  const plan = data.plan;
 
-  // Bumped after every mock mutation so the derived locations re-render.
-  const [version, setVersion] = useState(0);
-  // MOCK ONLY, removed in Stage 4: the locations follow the shared business
-  // profile, so the name, slug, link and counters belong to the owner's business
-  // (a gym never shows "Brew and Bean / cafe01").
-  const locations = useMockLocations(scenario, version, live);
-
+  const [locations, setLocations] = useState<MockLocation[]>(data.locations);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = locations.find((row) => row.id === selectedId) ?? locations[0];
 
@@ -73,12 +58,13 @@ export function LocationsContent() {
   const [notice, setNotice] = useState<string | null>(null);
 
   function handleAdded(location: MockLocation) {
-    setVersion((value) => value + 1);
+    setLocations((current) => [...current, location]);
     setSelectedId(location.id);
     setAddOpen(false);
     setNotice(
       `Location added. It has its own review link and the new slug ${location.slug}.`,
     );
+    router.refresh();
   }
 
   return (
@@ -203,12 +189,20 @@ export function LocationsContent() {
                 switches locations. */}
             <ReviewLinksPanel
               key={selected.id}
-              scenario={scenario}
               location={selected}
               business={business}
               theme={theme}
               googleReviewUrl={business.google_review_url}
-              onRegenerated={() => setVersion((value) => value + 1)}
+              onRegenerated={(googleReviewUrl) => {
+                setLocations((current) =>
+                  current.map((row) =>
+                    row.id === selected.id
+                      ? { ...row, google_review_url: googleReviewUrl }
+                      : row,
+                  ),
+                );
+                router.refresh();
+              }}
             />
           </aside>
         ) : null}
@@ -216,8 +210,7 @@ export function LocationsContent() {
 
       <AddLocationDialog
         open={addOpen}
-        scenario={scenario}
-        owner={business}
+        businessId={business.id}
         category={business.business_category}
         onClose={() => setAddOpen(false)}
         onAdded={handleAdded}
@@ -227,21 +220,20 @@ export function LocationsContent() {
 }
 
 function ReviewLinksPanel({
-  scenario,
   location,
   business,
   theme,
   googleReviewUrl,
   onRegenerated,
 }: {
-  scenario: DemoScenario;
   location: MockLocation;
   /** The owner's business: name, tagline and type go on the printed card. */
-  business: BusinessProfile;
+  business: LocationsBusiness;
   theme: BrandTheme;
-  /** Business-level fallback link (the shared profile's Google review link). */
+  /** Business-level fallback link (the business's Google review link). */
   googleReviewUrl: string;
-  onRegenerated: () => void;
+  /** Called with the saved link after the row is updated. */
+  onRegenerated: (googleReviewUrl: string) => void;
 }) {
   const [linkValue, setLinkValue] = useState(() =>
     reviewUrlFor(location, googleReviewUrl),
@@ -249,6 +241,7 @@ function ReviewLinksPanel({
   const [linkError, setLinkError] = useState<string | null>(null);
   const [linkStatus, setLinkStatus] = useState<string | null>(null);
   const [printOpen, setPrintOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   // The absolute URL is what actually opens for a customer and what the QR
   // encodes. The old `syehere.co/<slug>` text was display-only, so copying it
@@ -257,7 +250,7 @@ function ReviewLinksPanel({
   const publicPath = `/r/${location.slug}`;
   const publicUrl = origin ? `${origin}${publicPath}` : publicPath;
 
-  function handleRegenerate() {
+  async function handleRegenerate() {
     const trimmed = linkValue.trim();
     if (!trimmed) {
       setLinkError("Paste your Google review link.");
@@ -270,12 +263,21 @@ function ReviewLinksPanel({
       setLinkStatus(null);
       return;
     }
-    mockRegenerateReviewLink(scenario, location.id, trimmed);
+
+    setSaving(true);
+    const result = await saveLocationReviewLink(location.id, trimmed);
+    setSaving(false);
+    if (!result.ok) {
+      setLinkError(result.message);
+      setLinkStatus(null);
+      return;
+    }
+
     setLinkError(null);
     setLinkStatus(
       "Review link updated in place — the slug and your printed QR code stay the same.",
     );
-    onRegenerated();
+    onRegenerated(trimmed);
   }
 
   return (
@@ -295,10 +297,11 @@ function ReviewLinksPanel({
         />
         <button
           type="button"
-          onClick={handleRegenerate}
-          className="mt-3 inline-flex h-10 items-center rounded-control border border-black/15 bg-white px-3 text-[13px] font-medium text-ink hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue focus-visible:ring-offset-2"
+          onClick={() => void handleRegenerate()}
+          disabled={saving}
+          className="mt-3 inline-flex h-10 items-center rounded-control border border-black/15 bg-white px-3 text-[13px] font-medium text-ink hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          Regenerate
+          {saving ? "Saving…" : "Regenerate"}
         </button>
         <p role="status" aria-live="polite" className="mt-2 text-[12px] text-ink-muted">
           {linkStatus ?? ""}
@@ -383,16 +386,13 @@ function ReviewLinksPanel({
 
 function AddLocationDialog({
   open,
-  scenario,
-  owner,
+  businessId,
   category,
   onClose,
   onAdded,
 }: {
   open: boolean;
-  scenario: DemoScenario;
-  /** The current business: a new location gets a sibling of its slug. */
-  owner: LocationOwner;
+  businessId: string;
   /** Inherited from the business; there is deliberately no choice here. */
   category: unknown;
   onClose: () => void;
@@ -401,8 +401,10 @@ function AddLocationDialog({
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [errors, setErrors] = useState<{ name?: string; url?: string }>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  function handleSubmit() {
+  async function handleSubmit() {
     const nextErrors: { name?: string; url?: string } = {};
     const trimmedName = name.trim();
     if (!trimmedName) {
@@ -420,13 +422,31 @@ function AddLocationDialog({
     setErrors(nextErrors);
     if (nextErrors.name || nextErrors.url) return;
 
-    const location = mockAddLocation(scenario, owner, {
+    setSaving(true);
+    const result = await createLocation(businessId, {
       location_name: trimmedName,
       google_review_url: trimmedUrl,
     });
+    setSaving(false);
+    if (!result.ok) {
+      setSubmitError(result.message);
+      return;
+    }
+
+    const location: MockLocation = {
+      id: result.location.id,
+      business_id: result.location.business_id,
+      slug: result.location.slug,
+      location_name: result.location.location_name ?? trimmedName,
+      google_review_url: result.location.google_review_url,
+      is_active: result.location.is_active ? 1 : 0,
+      created_at: result.location.created_at,
+      scans_used: 0,
+    };
     setName("");
     setUrl("");
     setErrors({});
+    setSubmitError(null);
     onAdded(location);
   }
 
@@ -446,10 +466,11 @@ function AddLocationDialog({
           </button>
           <button
             type="button"
-            onClick={handleSubmit}
-            className="inline-flex h-10 items-center rounded-control bg-brand-blue px-3 text-[13px] font-medium text-white hover:bg-brand-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue focus-visible:ring-offset-2"
+            onClick={() => void handleSubmit()}
+            disabled={saving}
+            className="inline-flex h-10 items-center rounded-control bg-brand-blue px-3 text-[13px] font-medium text-white hover:bg-brand-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Add location
+            {saving ? "Adding…" : "Add location"}
           </button>
         </>
       }
@@ -488,6 +509,11 @@ function AddLocationDialog({
           error={errors.url}
           hint="A new location gets its own slug and QR code."
         />
+        {submitError ? (
+          <p role="alert" className="text-[12px] text-red-700">
+            {submitError}
+          </p>
+        ) : null}
       </div>
     </Modal>
   );

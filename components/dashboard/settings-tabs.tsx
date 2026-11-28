@@ -4,11 +4,12 @@
  * The three `/settings` tabs built in 1F T6 (PRD.md 5.4.1, 5.4.2, 5.4.5, 8.1;
  * business-rules.md section 10; security-and-reliability.md sections 1 and 7).
  *
- * FRONTEND ONLY (Stage 1): every save writes to the in-memory mock
- * (`lib/mock/settings.ts`), nothing is uploaded and no credential is changed.
- * Each tab owns its draft, its Save/Discard pair, its inline validation and its
- * success toast (`role="status"`); the parent owns the tab bar and the
- * "Discard changes?" guard.
+ * Saves go through the authenticated Supabase client: the business profile and
+ * the brand colours update the tenant's own `businesses` row (RLS and the
+ * column-level grants decide what may change), and email/password changes use
+ * the signed-in session. Each tab owns its draft, its Save/Discard pair, its
+ * inline validation and its success toast (`role="status"`); the parent owns
+ * the tab bar, the "Discard changes?" guard and the write path.
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -28,20 +29,22 @@ import { settingsLockText } from "@/lib/category/copy";
 import { normalizeCategory } from "@/lib/category/features";
 import { guardBusinessPatch } from "@/lib/category/lock";
 import { TYPES_BY_CATEGORY } from "@/lib/category/types";
-import type { DemoScenario } from "@/lib/mock/demo";
 import {
-  getMockSettings,
-  saveMockSettings,
   settingsTypeLabel,
   timeZoneOptions,
   type MockSettings,
 } from "@/lib/mock/settings";
+import { site } from "@/lib/mock/site";
 import {
   logoDataUrlFromFile,
   LOGO_ACCEPTED_TYPES,
   LOGO_MAX_SOURCE_BYTES,
-  resetBusiness,
 } from "@/lib/mock/store";
+import { createClient } from "@/lib/supabase/client";
+import type {
+  BusinessSettingsPatch,
+  WriteResult,
+} from "@/lib/supabase/writes";
 import {
   EMAIL_FORMAT_MESSAGE,
   isValidEmail,
@@ -55,20 +58,16 @@ import { ReauthDialog } from "./reauth-dialog";
 
 const SAVED_MESSAGE = "Changes saved.";
 const DISCARDED_MESSAGE = "Changes discarded.";
-/** Storage full/unavailable: the change lasts for this session only. */
-const SESSION_ONLY_MESSAGE =
-  "Saved for this session only — it will not survive a reload.";
 
 /** business-rules.md 10: warn (never block) under this contrast ratio. */
 const MIN_READABLE_CONTRAST = 4.5;
 
 export type SettingsTabProps = {
-  scenario: DemoScenario;
   settings: MockSettings;
   /** Bubble unsaved-edits state up to the tab plumbing guard. */
   onDirtyChange: (dirty: boolean) => void;
-  /** Re-read the store in the parent after a successful save. */
-  onSaved: () => void;
+  /** The parent's Supabase write path (RLS-enforced). */
+  onSave: (patch: BusinessSettingsPatch) => Promise<WriteResult>;
 };
 
 const labelClass = "block text-[13px] font-medium";
@@ -100,14 +99,15 @@ function profileDraft(settings: MockSettings): ProfileDraft {
 }
 
 export function BusinessProfileTab({
-  scenario,
   settings,
   onDirtyChange,
-  onSaved,
+  onSave,
 }: SettingsTabProps) {
   const [draft, setDraft] = useState<ProfileDraft>(() => profileDraft(settings));
   const [baseline, setBaseline] = useState<ProfileDraft>(() => profileDraft(settings));
   const [toast, setToast] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [nameError, setNameError] = useState<string>();
   const [taglineError, setTaglineError] = useState<string>();
   const [logoError, setLogoError] = useState<string>();
@@ -195,7 +195,7 @@ export function BusinessProfileTab({
     setDraft((current) => ({ ...current, logo_url: null }));
   }
 
-  function handleSave() {
+  async function handleSave() {
     const name = draft.name.trim();
     let valid = true;
     if (!name) {
@@ -241,34 +241,33 @@ export function BusinessProfileTab({
       ? { primary_color: preset.primary, secondary_color: preset.secondary }
       : { primary_color: settings.primary_color, secondary_color: settings.secondary_color };
     const logo_url = typeChanged && presetSource ? null : draft.logo_url;
-
-    const result = saveMockSettings(scenario, {
-      ...draft,
+    const patch: BusinessSettingsPatch = {
       name,
       tagline: draft.tagline.trim(),
+      time_zone: draft.time_zone,
+      business_type: draft.business_type,
       logo_url,
       ...colors,
-    });
-    const fresh = profileDraft(result.settings);
-    setDraft(fresh);
-    setBaseline(fresh);
-    setToast(result.persisted ? SAVED_MESSAGE : SESSION_ONLY_MESSAGE);
-    onSaved();
-  }
+    };
 
-  // MOCK ONLY (removed in Stage 4): clears the one shared localStorage profile
-  // and returns every screen to the static demo business.
-  function handleResetDemo() {
-    if (!window.confirm("Reset the demo business back to the default mock?")) {
+    setSaving(true);
+    const result = await onSave(patch);
+    setSaving(false);
+    if (!result.ok) {
+      setSaveError(result.message);
+      setToast(null);
       return;
     }
-    resetBusiness();
-    const fresh = profileDraft(getMockSettings(scenario));
+
+    setSaveError(null);
+    const fresh = profileDraft({
+      ...settings,
+      ...patch,
+      tagline: patch.tagline ?? "",
+    } as MockSettings);
     setDraft(fresh);
     setBaseline(fresh);
-    setLogoError(undefined);
-    setToast("Demo data reset to the default mock.");
-    onSaved();
+    setToast(SAVED_MESSAGE);
   }
 
   function handleDiscard() {
@@ -277,6 +276,7 @@ export function BusinessProfileTab({
     setTaglineError(undefined);
     setLogoError(undefined);
     setGuardError(undefined);
+    setSaveError(null);
     setToast(DISCARDED_MESSAGE);
   }
 
@@ -454,27 +454,19 @@ export function BusinessProfileTab({
         </p>
       ) : null}
 
+      {saveError ? (
+        <p role="alert" className="mt-4 text-[12px] text-red-700">
+          {saveError}
+        </p>
+      ) : null}
+
       <TabActions
         dirty={dirty}
+        saving={saving}
         toast={toast}
         onSave={handleSave}
         onDiscard={handleDiscard}
       />
-
-      {/* MOCK ONLY (removed in Stage 4): clears the shared localStorage profile
-          so the demo returns to the static mock. */}
-      <div className="mt-4 border-t border-black/5 pt-4">
-        <button
-          type="button"
-          onClick={handleResetDemo}
-          className={secondaryButtonClass}
-        >
-          Reset demo data
-        </button>
-        <p className="mt-2 text-[12px] text-ink-muted">
-          Demo only: restores the default demo business on this browser.
-        </p>
-      </div>
     </div>
   );
 }
@@ -498,14 +490,15 @@ function colorDraft(settings: MockSettings): ColorDraft {
 }
 
 export function AppearanceTab({
-  scenario,
   settings,
   onDirtyChange,
-  onSaved,
+  onSave,
 }: SettingsTabProps) {
   const [draft, setDraft] = useState<ColorDraft>(() => colorDraft(settings));
   const [baseline, setBaseline] = useState<ColorDraft>(() => colorDraft(settings));
   const [toast, setToast] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
   useEffect(() => {
@@ -557,19 +550,27 @@ export function AppearanceTab({
     }));
   }
 
-  function handleSave() {
-    const result = saveMockSettings(scenario, {
+  async function handleSave() {
+    setSaving(true);
+    const result = await onSave({
       primary_color: draft.primary_color,
       secondary_color: draft.secondary_color,
       color_source: draft.color_source,
     });
+    setSaving(false);
+    if (!result.ok) {
+      setSaveError(result.message);
+      setToast(null);
+      return;
+    }
+    setSaveError(null);
     setBaseline(draft);
-    setToast(result.persisted ? SAVED_MESSAGE : SESSION_ONLY_MESSAGE);
-    onSaved();
+    setToast(SAVED_MESSAGE);
   }
 
   function handleDiscard() {
     setDraft(baseline);
+    setSaveError(null);
     setToast(DISCARDED_MESSAGE);
   }
 
@@ -762,8 +763,15 @@ export function AppearanceTab({
         colour are derived automatically.
       </p>
 
+      {saveError ? (
+        <p role="alert" className="mt-3 text-[12px] text-red-700">
+          {saveError}
+        </p>
+      ) : null}
+
       <TabActions
         dirty={dirty}
+        saving={saving}
         toast={toast}
         onSave={handleSave}
         onDiscard={handleDiscard}
@@ -777,12 +785,9 @@ export function AppearanceTab({
 // ---------------------------------------------------------------------------
 
 export function AccountSecurityTab({
-  scenario,
   settings,
   onDirtyChange,
-  onSaved,
-  onDeleted,
-}: SettingsTabProps & { onDeleted: () => void }) {
+}: SettingsTabProps) {
   const [reauthFor, setReauthFor] = useState<"email" | "password" | "delete" | null>(null);
   const [emailOpen, setEmailOpen] = useState(false);
   const [newEmail, setNewEmail] = useState("");
@@ -792,6 +797,7 @@ export function AccountSecurityTab({
   const [passwordError, setPasswordError] = useState<string>();
   const [confirmName, setConfirmName] = useState("");
   const [toast, setToast] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const dirty =
     (emailOpen && newEmail.trim().length > 0) ||
@@ -802,7 +808,7 @@ export function AccountSecurityTab({
 
   const nameMatches = confirmName.trim() === settings.name && settings.name.length > 0;
 
-  function handleSaveEmail(event: React.FormEvent) {
+  async function handleSaveEmail(event: React.FormEvent) {
     event.preventDefault();
     const value = newEmail.trim();
     if (!value) {
@@ -817,26 +823,53 @@ export function AccountSecurityTab({
       setEmailError(EMAIL_FORMAT_MESSAGE);
       return;
     }
-    saveMockSettings(scenario, { owner_email: value });
+
+    setSaving(true);
+    const { error } = await createClient().auth.updateUser({ email: value });
+    setSaving(false);
+    if (error) {
+      setEmailError(error.message);
+      return;
+    }
     setEmailOpen(false);
     setNewEmail("");
     setEmailError(undefined);
-    setToast("Email updated. You will need to verify the new address.");
-    onSaved();
+    setToast(
+      "Check the new address for the confirmation link to finish the change.",
+    );
   }
 
-  function handleSavePassword(event: React.FormEvent) {
+  async function handleSavePassword(event: React.FormEvent) {
     event.preventDefault();
     if (newPassword.length < MIN_PASSWORD_LENGTH) {
       setPasswordError(PASSWORD_LENGTH_MESSAGE);
       return;
     }
-    // Mock only: nothing is stored/changed. security section 1: a credential
-    // change revokes other sessions.
+
+    setSaving(true);
+    const supabase = createClient();
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) {
+      setSaving(false);
+      setPasswordError(error.message);
+      return;
+    }
+    // security section 1: a credential change revokes other sessions.
+    await supabase.auth.signOut({ scope: "others" });
+    setSaving(false);
     setPasswordOpen(false);
     setNewPassword("");
     setPasswordError(undefined);
     setToast("Password updated. All other devices are signed out.");
+  }
+
+  async function handleLogOutEverywhere() {
+    const { error } = await createClient().auth.signOut({ scope: "others" });
+    setToast(
+      error
+        ? "Could not sign out the other devices. Try again."
+        : "All other devices have been signed out.",
+    );
   }
 
   return (
@@ -859,8 +892,12 @@ export function AccountSecurityTab({
               hint="We send a verification link to the new address."
             />
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="submit" className={primaryButtonClass}>
-                Save email
+              <button
+                type="submit"
+                disabled={saving}
+                className={primaryButtonClass}
+              >
+                {saving ? "Saving…" : "Save email"}
               </button>
               <button
                 type="button"
@@ -904,8 +941,12 @@ export function AccountSecurityTab({
               hint={PASSWORD_LENGTH_MESSAGE}
             />
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="submit" className={primaryButtonClass}>
-                Update password
+              <button
+                type="submit"
+                disabled={saving}
+                className={primaryButtonClass}
+              >
+                {saving ? "Updating…" : "Update password"}
               </button>
               <button
                 type="button"
@@ -938,7 +979,7 @@ export function AccountSecurityTab({
         </p>
         <button
           type="button"
-          onClick={() => setToast("All other devices have been signed out.")}
+          onClick={() => void handleLogOutEverywhere()}
           className={`${secondaryButtonClass} mt-3`}
         >
           Log out of all devices
@@ -1013,7 +1054,14 @@ export function AccountSecurityTab({
           setReauthFor(null);
           if (action === "email") setEmailOpen(true);
           if (action === "password") setPasswordOpen(true);
-          if (action === "delete") onDeleted();
+          if (action === "delete") {
+            // Account deletion also removes storage objects and the auth user,
+            // which needs the service role — never shipped to the browser — so
+            // it stays a support action.
+            setToast(
+              `Deletion is handled by our team. Email ${site.supportEmail} from your account address and we will delete the business within 48 hours.`,
+            );
+          }
         }}
       />
     </div>
@@ -1026,19 +1074,26 @@ export function AccountSecurityTab({
 
 function TabActions({
   dirty,
+  saving,
   toast,
   onSave,
   onDiscard,
 }: {
   dirty: boolean;
+  saving: boolean;
   toast: string | null;
   onSave: () => void;
   onDiscard: () => void;
 }) {
   return (
     <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-black/5 pt-4">
-      <button type="button" onClick={onSave} disabled={!dirty} className={primaryButtonClass}>
-        Save changes
+      <button
+        type="button"
+        onClick={onSave}
+        disabled={!dirty || saving}
+        className={primaryButtonClass}
+      >
+        {saving ? "Saving…" : "Save changes"}
       </button>
       <button
         type="button"

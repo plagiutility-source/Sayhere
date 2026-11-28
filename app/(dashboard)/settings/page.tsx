@@ -1,12 +1,15 @@
 import { SettingsContent } from "@/components/dashboard/settings-content";
-import { resolveDemoScenario } from "@/lib/mock/demo";
+import { settingsFromTenant } from "@/lib/supabase/screens";
+import { requireTenant } from "@/lib/supabase/tenant";
 
-export default async function SettingsPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const params = await searchParams;
-  const demo = resolveDemoScenario(params.demo);
-  return <SettingsContent demo={demo} />;
+export const dynamic = "force-dynamic";
+
+export default async function SettingsPage() {
+  const tenant = await requireTenant();
+  return (
+    <SettingsContent
+      businessId={tenant.business.id}
+      settings={settingsFromTenant(tenant)}
+    />
+  );
 }
