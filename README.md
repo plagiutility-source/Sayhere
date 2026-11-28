@@ -87,6 +87,43 @@ The scripts print `N passed` / `N checks passed` and exit non-zero on failure.
 have the SQLite CLI installed, you can check that it still parses with
 `sqlite3 :memory: < schema.sql`.
 
+## Supabase backend
+
+The backend is Supabase: Auth, Postgres and Storage. The migrations in
+`supabase/migrations/` are the source of truth and are already applied to the dev project.
+The UI still reads `lib/mock/*`; `lib/supabase/` holds the clients and types used to wire it.
+
+```bash
+# env (see env.example.txt)
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=   # server-only, never exposed
+```
+
+| Migration | What it does |
+|---|---|
+| `20261128060000_create_profiles_table_and_auth_triggers` | `profiles` mirror, signup/email-change triggers, own-row RLS |
+| `20261128061000_create_core_tenant_tables` | 6 tenant tables, constraints, category lock, location-limit trigger |
+| `20261128062000_add_tenant_isolation_helpers_and_rls` | RLS policies + column grants for every table |
+| `20261128063000_seed_development_tenants` | **dev only** — two isolated tenants |
+| `20261128064000_add_backend_rpcs_storage_and_realtime` | guest RPCs, `business-assets` bucket + policies, `feedback` realtime |
+| `20261128065000_harden_helper_functions` | helpers moved to the private `app` schema, trigger grants revoked |
+
+**Authorization model:** a user is authorized by a row in `public.memberships` (`owner`, `admin`,
+`member`). RLS resolves it in the database; a client-supplied `business_id` is never trusted and
+`user_metadata` is never read. Onboarding goes through `create_business()`, which creates the
+tenant, the owner membership and the first location in one transaction.
+
+**Guest traffic** uses four RPCs and no table access: `get_public_page(slug)`,
+`record_scan(slug, source, hash)`, `submit_feedback(slug, sentiment, message, email, left, hash)`,
+`record_page_event(slug, type, target, hash)`. Each returns `{ok, reason?}`.
+
+**Dev seed login:** `owner.a@example.com` / `owner.b@example.com`, password `DevPass123!`
+(Cafe Aroma and Blue Lagoon Hotel, slugs `aroma1` and `blulag`). Delete that migration's data
+before any production project is created.
+
+Security model, test evidence and accepted risks: [SECURITY_REPORT.md](SECURITY_REPORT.md).
+
 ## Documentation
 
 - [PRD.md](PRD.md) — product requirements
