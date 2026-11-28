@@ -102,12 +102,12 @@ SUPABASE_SERVICE_ROLE_KEY=   # server-only, never exposed
 
 | Migration | What it does |
 |---|---|
-| `20261128060000_create_profiles_table_and_auth_triggers` | `profiles` mirror, signup/email-change triggers, own-row RLS |
-| `20261128061000_create_core_tenant_tables` | 6 tenant tables, constraints, category lock, location-limit trigger |
-| `20261128062000_add_tenant_isolation_helpers_and_rls` | RLS policies + column grants for every table |
-| `20261128063000_seed_development_tenants` | **dev only** — two isolated tenants |
-| `20261128064000_add_backend_rpcs_storage_and_realtime` | guest RPCs, `business-assets` bucket + policies, `feedback` realtime |
-| `20261128065000_harden_helper_functions` | helpers moved to the private `app` schema, trigger grants revoked |
+| `20261128060704_create_profiles_table_and_auth_triggers` | `profiles` mirror, signup/email-change triggers, own-row RLS |
+| `20261128060909_create_core_tenant_tables` | 6 tenant tables, constraints, category lock, location-limit trigger |
+| `20261128060926_add_tenant_isolation_helpers_and_rls` | RLS policies + column grants for every table |
+| `20261128060943_seed_development_tenants` | **dev only** — two isolated tenants |
+| `20261128061320_add_backend_rpcs_storage_and_realtime` | guest RPCs, `business-assets` bucket + policies, `feedback` realtime |
+| `20261128061535_harden_helper_functions` | helpers moved to the private `app` schema, trigger grants revoked |
 
 **Authorization model:** a user is authorized by a row in `public.memberships` (`owner`, `admin`,
 `member`). RLS resolves it in the database; a client-supplied `business_id` is never trusted and
