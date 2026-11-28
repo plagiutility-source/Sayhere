@@ -1,12 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { Spinner } from "@/components/spinner";
-import { mockSignInWithGoogle } from "@/lib/mock/auth";
+import { createClient } from "@/lib/supabase/client";
 
 type GoogleButtonProps = {
-  /** Where to go once the mock Google sign-in "succeeds". */
+  /** Where the callback sends the user once OAuth completes. */
   redirectTo: string;
   /** Label under the button; Google users have a verified email already. */
   helperText?: string;
@@ -14,26 +13,35 @@ type GoogleButtonProps = {
 };
 
 /**
- * MOCK ONLY, remove in Stage 3: this simulates a Firebase Google popup.
- * It never opens a real OAuth window and receives no credentials.
+ * Google sign-in through Supabase Auth. It stays disabled with a clear message
+ * until the Google provider is enabled in the Supabase dashboard, so it can
+ * never pretend to have signed someone in.
  */
 export function GoogleButton({
   redirectTo,
   helperText,
   onFailure,
 }: GoogleButtonProps) {
-  const router = useRouter();
   const [pending, setPending] = useState(false);
 
   async function handleClick() {
     setPending(true);
-    const result = await mockSignInWithGoogle();
-    if (!result.ok) {
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(redirectTo)}`,
+        },
+      });
+      if (error) {
+        setPending(false);
+        onFailure?.("Google sign-in is not available yet. Please use your email.");
+      }
+    } catch {
       setPending(false);
       onFailure?.("Something went wrong. Please try again.");
-      return;
     }
-    router.push(redirectTo);
   }
 
   return (

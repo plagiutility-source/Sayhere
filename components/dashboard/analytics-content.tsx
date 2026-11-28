@@ -9,9 +9,8 @@ import {
   scanTotalForRange,
   type ScanRange,
 } from "@/lib/dashboard/metrics";
-import { getDashboardMock, MOCK_NOW } from "@/lib/mock/dashboard";
+import type { DashboardMock } from "@/lib/mock/dashboard";
 import type { DemoScenario } from "@/lib/mock/demo";
-import { useMockBusiness } from "@/lib/use-business";
 import { ShareQrPlaceholder } from "./empty-state";
 import { ActivityChart } from "./activity-chart";
 import { SectionError } from "./section-error";
@@ -33,28 +32,32 @@ function LoadingSections() {
   );
 }
 
-export function AnalyticsContent({ demo }: { demo: DemoScenario }) {
-  const mock = useMemo(() => getDashboardMock(demo), [demo]);
-  // MOCK ONLY, removed in Stage 4: colours come from the shared profile.
-  const business = useMockBusiness(mock.business, demo !== "long-name");
+export function AnalyticsContent({
+  data,
+  nowIso,
+}: {
+  data: DashboardMock;
+  nowIso: string;
+}) {
+  const business = data.business;
   const theme = useMemo(() => getBrandTheme(business), [business]);
-  const now = MOCK_NOW;
+  const now = useMemo(() => new Date(nowIso), [nowIso]);
 
   const [recovered, setRecovered] = useState(false);
   // Each metric's stat card and chart share one period.
   const [scanRange, setScanRange] = useState<ScanRange>("daily");
   const [feedbackRange, setFeedbackRange] = useState<ScanRange>("daily");
-  const loading = mock.loading;
-  const errored = mock.error && !recovered;
-  const isEmpty = demo === "empty" || mock.scans.length === 0;
+  const loading = data.loading;
+  const errored = data.error && !recovered;
+  const isEmpty = data.scans.length === 0 && data.feedback.length === 0;
 
   const scanTotal = useMemo(
-    () => scanTotalForRange(mock.scans, now, scanRange),
-    [mock.scans, now, scanRange],
+    () => scanTotalForRange(data.scans, now, scanRange),
+    [data.scans, now, scanRange],
   );
   const interceptedTotal = useMemo(
-    () => interceptedTotalForRange(mock.feedback, now, feedbackRange),
-    [mock.feedback, now, feedbackRange],
+    () => interceptedTotalForRange(data.feedback, now, feedbackRange),
+    [data.feedback, now, feedbackRange],
   );
 
   return (
@@ -113,7 +116,7 @@ export function AnalyticsContent({ demo }: { demo: DemoScenario }) {
           ) : (
             <div className="grid gap-3 lg:grid-cols-2">
               <ActivityChart
-                scans={mock.scans}
+                scans={data.scans}
                 now={now}
                 color={theme.primary}
                 range={scanRange}
@@ -121,7 +124,7 @@ export function AnalyticsContent({ demo }: { demo: DemoScenario }) {
               />
               <ActivityChart
                 metric="intercepted"
-                feedback={mock.feedback}
+                feedback={data.feedback}
                 now={now}
                 color={theme.primary}
                 range={feedbackRange}

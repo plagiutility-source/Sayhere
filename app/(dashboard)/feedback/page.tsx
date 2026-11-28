@@ -1,12 +1,9 @@
 import { FeedbackContent } from "@/components/dashboard/feedback-content";
-import { resolveDemoScenario } from "@/lib/mock/demo";
+import { getDashboardData, requireTenant } from "@/lib/supabase/tenant";
 
-export default async function FeedbackPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const params = await searchParams;
-  const demo = resolveDemoScenario(params.demo);
-  return <FeedbackContent demo={demo} />;
+export default async function FeedbackPage() {
+  const tenant = await requireTenant();
+  const data = await getDashboardData(tenant);
+
+  return <FeedbackContent data={data} nowIso={new Date().toISOString()} />;
 }

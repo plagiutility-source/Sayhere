@@ -91,7 +91,11 @@ have the SQLite CLI installed, you can check that it still parses with
 
 The backend is Supabase: Auth, Postgres and Storage. The migrations in
 `supabase/migrations/` are the source of truth and are already applied to the dev project.
-The UI still reads `lib/mock/*`; `lib/supabase/` holds the clients and types used to wire it.
+
+Wired to Supabase today: sign-up / sign-in / sign-out, email verification, password-reset email,
+route protection (`middleware.ts`), onboarding through `create_business()`, and the Dashboard,
+Feedback (including "mark as replied") and Analytics screens. Settings, Locations, Customer page
+and Billing still render `lib/mock/*` data and are the next screens to move.
 
 ```bash
 # env (see env.example.txt)

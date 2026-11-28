@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Card } from "@/components/card";
 import { timeAgo } from "@/lib/dashboard/metrics";
-import { getDashboardMock, MOCK_NOW, type MockFeedback } from "@/lib/mock/dashboard";
+import type { DashboardMock, MockFeedback } from "@/lib/mock/dashboard";
 import type { DemoScenario } from "@/lib/mock/demo";
+import { createClient } from "@/lib/supabase/client";
 import { Avatar } from "./avatar";
 import { EmptyFeedback } from "./empty-state";
 import { feedbackDisplayName } from "./feedback-list";
@@ -34,12 +35,14 @@ function statusOf(row: MockFeedback, replied: boolean): FeedbackStatus {
 
 function FeedbackRow({
   row,
+  now,
   replied,
   expanded,
   onToggle,
   onMarkReplied,
 }: {
   row: MockFeedback;
+  now: Date;
   replied: boolean;
   expanded: boolean;
   onToggle: () => void;
@@ -64,7 +67,7 @@ function FeedbackRow({
               {name}
             </span>
             <span className="ml-auto shrink-0 text-[11px] text-ink-muted">
-              {timeAgo(row.created_at, MOCK_NOW)}
+              {timeAgo(row.created_at, now)}
             </span>
           </span>
           <span className="truncate text-[13px] text-ink-muted">
@@ -130,8 +133,14 @@ function FeedbackRow({
   );
 }
 
-export function FeedbackContent({ demo }: { demo: DemoScenario }) {
-  const mock = useMemo(() => getDashboardMock(demo), [demo]);
+export function FeedbackContent({
+  data,
+  nowIso,
+}: {
+  data: DashboardMock;
+  nowIso: string;
+}) {
+  const now = useMemo(() => new Date(nowIso), [nowIso]);
   const { query } = useDashboardSearch();
 
   const [page, setPage] = useState(1);
@@ -139,16 +148,16 @@ export function FeedbackContent({ demo }: { demo: DemoScenario }) {
   const [marked, setMarked] = useState<Set<string>>(new Set());
   const [recovered, setRecovered] = useState(false);
 
-  const loading = mock.loading;
-  const errored = mock.error && !recovered;
+  const loading = data.loading;
+  const errored = data.error && !recovered;
   // The manager/owner box only: customers who wrote to the business instead of
   // leaving a Google review. Customers who posted on Google are counted in the
   // analytics stats but never listed on this page.
   const inboxRows = useMemo(
-    () => mock.feedback.filter((row) => row.google_review_left === 0),
-    [mock.feedback],
+    () => data.feedback.filter((row) => row.google_review_left === 0),
+    [data.feedback],
   );
-  const isEmpty = demo === "empty" || inboxRows.length === 0;
+  const isEmpty = inboxRows.length === 0;
 
   // Reset to the first page whenever the search changes.
   useEffect(() => {
@@ -205,6 +214,7 @@ export function FeedbackContent({ demo }: { demo: DemoScenario }) {
                 <FeedbackRow
                   key={row.id}
                   row={row}
+                  now={now}
                   replied={isReplied(row)}
                   expanded={expandedId === row.id}
                   onToggle={() =>
@@ -212,13 +222,21 @@ export function FeedbackContent({ demo }: { demo: DemoScenario }) {
                       current === row.id ? null : row.id,
                     )
                   }
-                  onMarkReplied={() =>
-                    setMarked((current) => {
-                      const next = new Set(current);
-                      next.add(row.id);
-                      return next;
-                    })
-                  }
+                  onMarkReplied={() => {
+                    const supabase = createClient();
+                    void supabase
+                      .from("feedback")
+                      .update({ owner_replied: true })
+                      .eq("id", row.id)
+                      .then(({ error }) => {
+                        if (error) return;
+                        setMarked((current) => {
+                          const next = new Set(current);
+                          next.add(row.id);
+                          return next;
+                        });
+                      });
+                  }}
                 />
               ))}
             </ul>

@@ -1,12 +1,9 @@
 import { AnalyticsContent } from "@/components/dashboard/analytics-content";
-import { resolveDemoScenario } from "@/lib/mock/demo";
+import { getDashboardData, requireTenant } from "@/lib/supabase/tenant";
 
-export default async function AnalyticsPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const params = await searchParams;
-  const demo = resolveDemoScenario(params.demo);
-  return <AnalyticsContent demo={demo} />;
+export default async function AnalyticsPage() {
+  const tenant = await requireTenant();
+  const data = await getDashboardData(tenant);
+
+  return <AnalyticsContent data={data} nowIso={new Date().toISOString()} />;
 }

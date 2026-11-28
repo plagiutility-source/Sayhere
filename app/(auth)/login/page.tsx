@@ -10,7 +10,7 @@ import { GoogleButton } from "@/components/google-button";
 import { Input } from "@/components/input";
 import { PasswordInput } from "@/components/password-input";
 import { Spinner } from "@/components/spinner";
-import { mockSignIn, signInErrorMessage } from "@/lib/mock/auth";
+import { signIn } from "@/lib/supabase/auth";
 import { EMAIL_FORMAT_MESSAGE, isValidEmail, MAX_EMAIL_LENGTH } from "@/lib/validation";
 
 const linkClass =
@@ -51,13 +51,18 @@ export default function LoginPage() {
     if (!validate()) return;
 
     setSubmitting(true);
-    const result = await mockSignIn(email, password);
+    const result = await signIn(email, password);
     if (!result.ok) {
-      setFormError(signInErrorMessage(result.code));
+      if (result.code === "unverified") {
+        router.push(`/verify-email?email=${encodeURIComponent(email.trim())}`);
+        return;
+      }
+      setFormError(result.message);
       setSubmitting(false);
       return;
     }
-    router.push("/onboarding");
+    const requested = new URLSearchParams(window.location.search).get("next");
+    router.push(requested && requested.startsWith("/") ? requested : "/dashboard");
   }
 
   return (

@@ -10,7 +10,7 @@ import { GoogleButton } from "@/components/google-button";
 import { Input } from "@/components/input";
 import { PasswordInput } from "@/components/password-input";
 import { Spinner } from "@/components/spinner";
-import { mockSignUp } from "@/lib/mock/auth";
+import { signUp } from "@/lib/supabase/auth";
 import {
   EMAIL_FORMAT_MESSAGE,
   isValidEmail,
@@ -60,13 +60,17 @@ export default function SignupPage() {
     if (!validate()) return;
 
     setSubmitting(true);
-    const result = await mockSignUp(email, password);
+    const result = await signUp(email, password);
     if (!result.ok) {
-      setFormError("Something went wrong. Please try again.");
+      setFormError(result.message);
       setSubmitting(false);
       return;
     }
-    router.push(`/verify-email?email=${encodeURIComponent(email.trim())}`);
+    if (result.needsVerification) {
+      router.push(`/verify-email?email=${encodeURIComponent(email.trim())}`);
+      return;
+    }
+    router.push("/onboarding");
   }
 
   return (

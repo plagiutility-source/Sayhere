@@ -7,11 +7,8 @@ import { AuthCard } from "@/components/auth-card";
 import { Button } from "@/components/button";
 import { FormMessage } from "@/components/form-message";
 import { Spinner } from "@/components/spinner";
-import {
-  authMessages,
-  mockCheckEmailVerified,
-  mockResendVerificationEmail,
-} from "@/lib/mock/auth";
+import { authMessages } from "@/lib/mock/auth";
+import { hasVerifiedSession, resendVerification } from "@/lib/supabase/auth";
 
 const linkClass =
   "rounded-control font-medium text-brand-blue hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue";
@@ -39,7 +36,7 @@ export function VerifyEmailForm({ email }: { email: string }) {
     if (cooldown > 0 || resending) return;
     setResending(true);
     setMessage(undefined);
-    await mockResendVerificationEmail(email);
+    await resendVerification(email);
     setResending(false);
     setCooldown(RESEND_COOLDOWN_SECONDS);
     // Generic on purpose: identical whether or not the email exists.
@@ -49,9 +46,9 @@ export function VerifyEmailForm({ email }: { email: string }) {
   async function handleVerified() {
     setChecking(true);
     setMessage(undefined);
-    const result = await mockCheckEmailVerified(email);
+    const verified = await hasVerifiedSession();
     setChecking(false);
-    if (result.ok) {
+    if (verified) {
       router.push("/onboarding");
       return;
     }

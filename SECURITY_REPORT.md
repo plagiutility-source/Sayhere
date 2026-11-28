@@ -17,6 +17,7 @@
 | Guest surface | Four `SECURITY DEFINER` RPCs that take a **slug**, never an id: `get_public_page`, `record_scan`, `submit_feedback`, `record_page_event`. Anon has no table grants at all. |
 | Storage | One private bucket `business-assets` (5 MB, png/jpeg/webp), paths `{business_id}/…`, four policies keyed on the path prefix. |
 | Realtime | `feedback` added to the `supabase_realtime` publication so the owner's feedback list can update live. |
+| Frontend wiring | Auth screens, route protection (middleware), onboarding, Dashboard, Feedback and Analytics read Supabase. Settings/Locations/Customer page/Billing still read the mock layer. |
 
 Deferred (no live UI on this branch): loyalty, table/room ordering, CRM, admin surface, subscriptions/payments, refunds, AI image jobs, Google OAuth token storage.
 
@@ -98,6 +99,10 @@ All checks were executed against the live dev project through the Supabase MCP s
 | 18 | Storage upload under own prefix | ✅ allowed |
 | 19 | Storage upload under another tenant's prefix | ✅ `42501 new row violates row-level security policy for table "objects"` |
 | 20 | Bucket + policies + realtime | ✅ `public=false`, 5 MB limit, 4 storage policies, `feedback` in `supabase_realtime` |
+| 21 | Real sign-in over the Auth API | ✅ `POST /auth/v1/token?grant_type=password` for both seed owners returns a session |
+| 22 | PostgreSQL layer with that session (PostgREST) | ✅ A sees only `Cafe Aroma` and 3 feedback rows; B sees only `Blue Lagoon Hotel` |
+| 23 | anon REST access | ✅ `42501 permission denied for table businesses` (no table grants) |
+| 24 | Route protection | ✅ `/dashboard`, `/analytics`, `/onboarding` answer `307 → /login?next=…` without a session |
 
 Tests 2–13 and 18–19 were re-run **after** the Phase 5 hardening migration; all results held.
 
@@ -130,7 +135,7 @@ Earlier advisor findings that were fixed: `public.is_business_member`, `has_busi
 3. **Google OAuth tokens** — deliberately not stored yet. When the Google connection ships, encrypt before insert (AES-256-GCM, `TOKEN_ENCRYPTION_KEY`) or use Supabase Vault. Plaintext columns were not created.
 4. **Bot protection** — guest RPCs are rate-limited by `visitor_hash` only. Cloudflare Turnstile should be verified server-side before `submit_feedback` in production (`TURNSTILE_SECRET_KEY` already in the env template).
 5. **Analytics retention** — `scan_events` / `page_events` grow forever. Add a 90-day purge job.
-6. **Frontend integration** — pages still read `lib/mock/*`. The Supabase clients and types are in `lib/supabase/`; wiring each screen is the next task and was intentionally not mixed into this backend change.
+6. **Frontend integration** — auth, onboarding, Dashboard, Feedback and Analytics are wired. Settings, Locations, Customer page and Billing still read `lib/mock/*` and need the same treatment.
 
 ---
 

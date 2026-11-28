@@ -34,14 +34,12 @@ import {
   readCategoryLock,
   type CategoryLock,
 } from "@/lib/mock/category-store";
-import { slugForType } from "@/lib/mock/business";
 import {
   logoDataUrlFromFile,
   LOGO_ACCEPTED_TYPES,
   LOGO_MAX_SOURCE_BYTES,
-  presetColorsFor,
-  saveBusiness,
 } from "@/lib/mock/store";
+import { createClient } from "@/lib/supabase/client";
 import {
   MAX_REVIEW_URL_LENGTH,
   validateGoogleReviewUrl,
@@ -218,37 +216,34 @@ export default function OnboardingPage() {
     setSaving(true);
     setSaveError(undefined);
     const type = details.businessType as BusinessType;
-    // Mock only: a short fake round trip, then the shared profile is written
-    // into localStorage. Nothing is uploaded and no API is called in Stage 1.
-    await new Promise((resolve) => setTimeout(resolve, 900));
-    const slug = slugForType(type);
-    const result = saveBusiness(
-      {
-        slug,
-        name: details.name.trim(),
-        business_type: type,
-        tagline: details.tagline.trim(),
-        logo_url: logoMode === "upload" ? logoDataUrl ?? null : null,
-        ...presetColorsFor(type),
-        color_source: "preset",
-        google_review_url: reviewUrl.trim(),
-        business_category: categoryLock.category,
-        category_confirm_text: categoryLock.typedText,
-        category_confirmed_at: categoryLock.confirmedAt,
-        onboarding_proof: null,
-        verification_status: "pending",
-      },
-      { allowCategorySetup: true },
-    );
+
+    // The tenant, its owner membership and the first location are created in
+    // ONE transaction by a SECURITY DEFINER function; the client never inserts
+    // a business row and never chooses the slug.
+    const supabase = createClient();
+    const { data, error } = await supabase.rpc("create_business", {
+      p_name: details.name.trim(),
+      p_business_category: categoryLock.category,
+      p_business_type: type,
+      p_category_confirm_text: categoryLock.typedText,
+      p_tagline: details.tagline.trim() || null,
+      p_time_zone: "Asia/Kolkata",
+      p_location_name: null,
+      p_google_review_url: reviewUrl.trim(),
+    });
     setSaving(false);
-    if (
-      result.business.business_category !== categoryLock.category ||
-      result.business.slug !== slug
-    ) {
-      setSaveError("Could not save your business. Try again.");
+
+    if (error || !data) {
+      setSaveError(
+        error?.message.includes("not_authenticated")
+          ? "Your session expired. Sign in again and retry."
+          : "Could not save your business. Try again.",
+      );
       return;
     }
-    setSavedSlug(slug);
+
+    const result = data as { business_id: string; slug: string };
+    setSavedSlug(result.slug);
     setFinished(true);
   }
 

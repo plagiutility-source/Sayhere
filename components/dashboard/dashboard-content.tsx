@@ -12,9 +12,8 @@ import {
   scanTotalForRange,
   type ScanRange,
 } from "@/lib/dashboard/metrics";
-import { getDashboardMock, MOCK_NOW } from "@/lib/mock/dashboard";
+import type { DashboardMock } from "@/lib/mock/dashboard";
 import { withDemo, type DemoScenario } from "@/lib/mock/demo";
-import { useMockBusiness } from "@/lib/use-business";
 import { ShareQrPlaceholder } from "./empty-state";
 import { DownloadIcon, PlusIcon } from "./icons";
 import { ManagerInbox } from "./manager-inbox";
@@ -123,37 +122,42 @@ function LoadingSections() {
   );
 }
 
-export function DashboardContent({ demo }: { demo: DemoScenario }) {
-  const mock = useMemo(() => getDashboardMock(demo), [demo]);
-  // MOCK ONLY, removed in Stage 4: the shared profile (localStorage) on top of
-  // the scenario mock; `long-name` keeps its own base.
-  const business = useMockBusiness(mock.business, demo !== "long-name");
+export function DashboardContent({
+  data,
+  nowIso,
+  demo,
+}: {
+  data: DashboardMock;
+  nowIso: string;
+  demo: DemoScenario;
+}) {
+  const business = data.business;
   const theme = useMemo(() => getBrandTheme(business), [business]);
-  const now = MOCK_NOW;
+  const now = useMemo(() => new Date(nowIso), [nowIso]);
 
   // Error state: Retry re-renders the normal mock data (no refetch).
   const [recovered, setRecovered] = useState(false);
   // Each metric's stat card and chart share one period.
   const [scanRange, setScanRange] = useState<ScanRange>("daily");
   const [feedbackRange, setFeedbackRange] = useState<ScanRange>("daily");
-  const loading = mock.loading;
-  const errored = mock.error && !recovered;
-  const isEmpty = demo === "empty";
+  const loading = data.loading;
+  const errored = data.error && !recovered;
+  const isEmpty = data.scans.length === 0 && data.feedback.length === 0;
 
   const scanTotal = useMemo(
-    () => scanTotalForRange(mock.scans, now, scanRange),
-    [mock.scans, now, scanRange],
+    () => scanTotalForRange(data.scans, now, scanRange),
+    [data.scans, now, scanRange],
   );
   const interceptedTotal = useMemo(
-    () => interceptedTotalForRange(mock.feedback, now, feedbackRange),
-    [mock.feedback, now, feedbackRange],
+    () => interceptedTotalForRange(data.feedback, now, feedbackRange),
+    [data.feedback, now, feedbackRange],
   );
 
   return (
     <div className="flex flex-col gap-6">
       <DashboardHeader businessName={business.name} />
 
-      {!loading && mock.plan.id === "free" ? (
+      {!loading && data.plan.id === "free" ? (
         <FreePlanBanner demo={demo} />
       ) : null}
 
@@ -183,8 +187,8 @@ export function DashboardContent({ demo }: { demo: DemoScenario }) {
               />
               <StatCard
                 label="Pending feedback"
-                value={String(pendingFeedback(mock.feedback))}
-                week={pendingWeekOverWeek(mock.feedback, now)}
+                value={String(pendingFeedback(data.feedback))}
+                week={pendingWeekOverWeek(data.feedback, now)}
               />
             </div>
           )}
@@ -210,7 +214,7 @@ export function DashboardContent({ demo }: { demo: DemoScenario }) {
           ) : (
             <div className="grid gap-3 lg:grid-cols-2">
               <ActivityChart
-                scans={mock.scans}
+                scans={data.scans}
                 now={now}
                 color={theme.primary}
                 range={scanRange}
@@ -218,7 +222,7 @@ export function DashboardContent({ demo }: { demo: DemoScenario }) {
               />
               <ActivityChart
                 metric="intercepted"
-                feedback={mock.feedback}
+                feedback={data.feedback}
                 now={now}
                 color={theme.primary}
                 range={feedbackRange}
@@ -230,7 +234,8 @@ export function DashboardContent({ demo }: { demo: DemoScenario }) {
           {/* Manager inbox + current plan */}
           <div className="grid gap-3 lg:grid-cols-3">
             <ManagerInbox
-              feedback={mock.feedback}
+              feedback={data.feedback}
+              now={now}
               demo={demo}
               errored={errored}
               onRetry={() => setRecovered(true)}
@@ -245,8 +250,8 @@ export function DashboardContent({ demo }: { demo: DemoScenario }) {
               </Card>
             ) : (
               <PlanWidget
-                status={mock.status}
-                plan={mock.plan}
+                status={data.status}
+                plan={data.plan}
                 color={theme.primary}
               />
             )}

@@ -35,6 +35,23 @@ insert into auth.identities (
    'email', now(), now(), now())
 on conflict do nothing;
 
+-- GoTrue scans these token columns into strings; a manual insert leaves them
+-- NULL and every sign-in then fails with "Database error querying schema".
+update auth.users set
+  confirmation_token = coalesce(confirmation_token, ''),
+  recovery_token = coalesce(recovery_token, ''),
+  email_change_token_new = coalesce(email_change_token_new, ''),
+  email_change = coalesce(email_change, ''),
+  email_change_token_current = coalesce(email_change_token_current, ''),
+  email_change_confirm_status = coalesce(email_change_confirm_status, 0),
+  phone_change = coalesce(phone_change, ''),
+  phone_change_token = coalesce(phone_change_token, ''),
+  reauthentication_token = coalesce(reauthentication_token, '')
+where id in (
+  '11111111-1111-4111-8111-111111111111',
+  '22222222-2222-4222-8222-222222222222'
+);
+
 insert into public.businesses (
   id, name, business_category, category_confirm_text, category_confirmed_at,
   business_type, verification_status, tagline, primary_color, secondary_color,

@@ -20,12 +20,14 @@ const INBOX_PREVIEW = 4;
 export function ManagerInbox({
   feedback,
   demo,
+  now = MOCK_NOW,
   errored = false,
   onRetry,
   className = "",
 }: {
   feedback: readonly MockFeedback[];
   demo: DemoScenario;
+  now?: Date;
   errored?: boolean;
   onRetry?: () => void;
   className?: string;
@@ -77,7 +79,7 @@ export function ManagerInbox({
                       {feedbackDisplayName(row)}
                     </span>
                     <span className="shrink-0 text-[11px] text-ink-muted">
-                      {timeAgo(row.created_at, MOCK_NOW)}
+                      {timeAgo(row.created_at, now)}
                     </span>
                     <span
                       className={`inline-flex shrink-0 items-center justify-center rounded-pill px-2 py-1 text-[11px] font-medium ${

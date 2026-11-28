@@ -22,6 +22,8 @@ function detailOf(row: MockFeedback): string {
 
 type FeedbackListProps = {
   rows: readonly MockFeedback[];
+  /** Clock used for relative times; defaults to the mock clock. */
+  now?: Date;
   /** Rows shown before "View all" (PRD.md 5.2: max 5 on the dashboard). */
   max?: number;
   viewAllHref?: string;
@@ -35,6 +37,7 @@ type FeedbackListProps = {
  */
 export function FeedbackList({
   rows,
+  now = MOCK_NOW,
   max = 5,
   viewAllHref,
   showTime = false,
@@ -56,7 +59,7 @@ export function FeedbackList({
               </span>
               {showTime ? (
                 <span className="hidden shrink-0 text-[11px] text-ink-muted sm:inline">
-                  {timeAgo(row.created_at, MOCK_NOW)}
+                  {timeAgo(row.created_at, now)}
                 </span>
               ) : null}
               <StatusPill status={feedbackStatus(row)} />

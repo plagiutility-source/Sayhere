@@ -18,7 +18,8 @@
  * (no drift between builds or between server and client).
  */
 
-import { businessPresets } from "@/lib/brand/tokens";
+import { businessPresets, type BusinessType } from "@/lib/brand/tokens";
+import type { ColorSource } from "@/lib/brand/theme";
 import { MOCK_REVIEW_SLUG } from "@/lib/mock/business";
 import { getMockPlanOverride } from "@/lib/mock/billing";
 import { plans, type PlanId } from "@/lib/mock/plans";
@@ -62,12 +63,12 @@ export type MockPlanStatus = {
 export type MockDashboardBusiness = {
   id: string;
   name: string;
-  business_type: "cafe";
+  business_type: BusinessType;
   tagline: string;
   logo_url: string | null;
   primary_color: string;
   secondary_color: string;
-  color_source: "preset";
+  color_source: ColorSource;
   slug: string;
   /** Display-only; schema.sql keeps the email on the Firebase user, not here. */
   owner_email: string;

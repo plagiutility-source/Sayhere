@@ -14,22 +14,20 @@
  */
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   createContext,
   useContext,
   useEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
 import { Logo } from "@/components/logo";
 import type { BusinessType } from "@/lib/brand/tokens";
-import { getDashboardMock } from "@/lib/mock/dashboard";
 import type { PlanId } from "@/lib/mock/plans";
 import { displayableLogo } from "@/lib/mock/store";
-import { resolveDemoScenario, withDemo } from "@/lib/mock/demo";
-import { useMockBusiness } from "@/lib/use-business";
+import { withDemo } from "@/lib/mock/demo";
+import { signOut } from "@/lib/supabase/auth";
 import { formatLongDate } from "@/lib/dashboard/metrics";
 import { dashboardNav } from "./nav";
 import {
@@ -206,15 +204,33 @@ function ScanLimitBanner({
   );
 }
 
-export function DashboardShell({ children }: { children: React.ReactNode }) {
+type ShellBusiness = {
+  name: string;
+  business_type: BusinessType;
+  logo_url: string | null;
+};
+
+export function DashboardShell({
+  children,
+  business,
+  planId,
+  scansUsed,
+  scanLimit,
+  scanResetAt,
+  ownerEmail,
+}: {
+  children: React.ReactNode;
+  business: ShellBusiness;
+  planId: PlanId;
+  scansUsed: number;
+  /** `null` = unlimited. */
+  scanLimit: number | null;
+  scanResetAt: string;
+  ownerEmail: string;
+}) {
   const searchParams = useSearchParams();
   const demoParam = searchParams.get("demo");
-  const scenario = resolveDemoScenario(demoParam);
-  const mock = useMemo(() => getDashboardMock(scenario), [scenario]);
-  // MOCK ONLY, removed in Stage 4: the shared business profile (localStorage)
-  // drives the top bar. `long-name` keeps its own base so the overflow demo
-  // still works.
-  const business = useMockBusiness(mock.business, scenario !== "long-name");
+  const router = useRouter();
   const pathname = usePathname();
   const [query, setQuery] = useState("");
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -225,9 +241,13 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   // MOCK ONLY, removed in Stage 4: the owner's uploaded logo (onboarding or
   // Settings) replaces the name initial; no logo = the initial, as before.
   const logoUrl = displayableLogo(business.logo_url);
-  const limitReached =
-    mock.status.scan_limit !== null &&
-    mock.status.scans_used >= mock.status.scan_limit;
+  const limitReached = scanLimit !== null && scansUsed >= scanLimit;
+
+  async function handleSignOut() {
+    await signOut();
+    router.replace("/login");
+    router.refresh();
+  }
 
   // Close the drawer whenever the route changes.
   useEffect(() => {
@@ -261,7 +281,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-16 flex-col gap-4 bg-brand-blue p-2 lg:flex xl:w-60 xl:p-3 print:hidden">
         <SidebarChrome
           businessType={business.business_type}
-          mockPlanId={mock.plan.id}
+          mockPlanId={planId}
           demo={demoParam}
         />
       </aside>
@@ -294,7 +314,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             <SidebarChrome
               onNavigate={() => setDrawerOpen(false)}
               businessType={business.business_type}
-              mockPlanId={mock.plan.id}
+              mockPlanId={planId}
               demo={demoParam}
             />
           </div>
@@ -363,9 +383,16 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                   {business.name}
                 </span>
                 <span className="truncate text-[11px] text-ink-muted">
-                  {business.owner_email}
+                  {ownerEmail}
                 </span>
               </span>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="ml-2 shrink-0 rounded-control px-2 py-1 text-[12px] font-medium text-ink-muted hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
+              >
+                Sign out
+              </button>
             </div>
           </div>
         </header>
@@ -376,7 +403,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         >
           {limitReached ? (
             <ScanLimitBanner
-              resetAt={mock.status.scan_reset_at}
+              resetAt={scanResetAt || new Date().toISOString()}
               demo={demoParam}
             />
           ) : null}

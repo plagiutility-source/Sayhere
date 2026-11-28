@@ -7,7 +7,8 @@ import { Button } from "@/components/button";
 import { FormMessage } from "@/components/form-message";
 import { Input } from "@/components/input";
 import { Spinner } from "@/components/spinner";
-import { authMessages, mockRequestPasswordReset } from "@/lib/mock/auth";
+import { authMessages } from "@/lib/mock/auth";
+import { requestPasswordReset } from "@/lib/supabase/auth";
 import {
   EMAIL_FORMAT_MESSAGE,
   isValidEmail,
@@ -38,7 +39,7 @@ export default function ForgotPasswordPage() {
     setEmailError(undefined);
 
     setSubmitting(true);
-    await mockRequestPasswordReset(email);
+    await requestPasswordReset(email);
     // Always the same sentence, whether or not the email exists
     // (security-and-reliability.md section 1).
     setResult(authMessages.resetSent);
