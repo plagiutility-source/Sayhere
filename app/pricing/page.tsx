@@ -6,7 +6,6 @@ import { PlanInclusionList } from "@/components/plan-inclusions";
 import { Navbar } from "@/components/navbar";
 import { Section } from "@/components/section";
 import {
-  aiImageAllowanceLabel,
   limitLabel,
   planOrder,
   planPriceLabel,
@@ -37,7 +36,7 @@ function planSummary(plan: Plan): string | null {
     case "free":
       return "The complete guest page and review funnel, free forever.";
     case "starter":
-      return "Everything in Free, with unlimited scans and higher limits.";
+      return "Everything in Free, with unlimited scans.";
     default:
       return null;
   }
@@ -74,7 +73,7 @@ export default async function PricingPage({
               Both plans include the full guest product: Google reviews with
               private feedback, AI review drafts, the live digital menu, social
               links, UPI payments and Wi-Fi sharing. Starter adds unlimited
-              scans and higher limits. Loyalty is coming soon.
+              scans. Loyalty is coming soon.
             </p>
             <p className="mt-sm text-[12px] text-ink-muted">
               Showing prices for {regionLabel(region)}.
@@ -118,14 +117,6 @@ export default async function PricingPage({
                       <dd>{limitLabel(plan.monthly_scans)}</dd>
                     </div>
                     <div className="flex justify-between gap-md">
-                      <dt className="text-ink-muted">Menu items</dt>
-                      <dd>{limitLabel(plan.page.menu_items)}</dd>
-                    </div>
-                    <div className="flex justify-between gap-md">
-                      <dt className="text-ink-muted">AI dish photos</dt>
-                      <dd>{aiImageAllowanceLabel(plan.page.ai_images)}</dd>
-                    </div>
-                    <div className="flex justify-between gap-md">
                       <dt className="text-ink-muted">Billing cycle</dt>
                       <dd>
                         {plan.id === "free" ||
@@ -138,9 +129,8 @@ export default async function PricingPage({
 
                   {plan.id === "starter" ? (
                     <p className="mt-md text-[12px] leading-relaxed text-ink-muted">
-                      Same features as Free — the difference is the limits:
-                      unlimited scans, 60 menu items and 15 AI dish photos a
-                      month.
+                      Same features as Free — the only difference is unlimited
+                      monthly scans.
                     </p>
                   ) : null}
 

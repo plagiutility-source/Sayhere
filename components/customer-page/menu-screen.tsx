@@ -16,7 +16,6 @@ import {
 } from "@/lib/customer-page";
 import type {
   MenuDocumentContent,
-  MenuImage,
   MenuItem,
   PageConfig,
 } from "@/lib/mock/customer-page";
@@ -26,9 +25,12 @@ import { PhotoViewer } from "./photo-viewer";
 
 function MenuItemRow({
   item,
+  photoSrc,
   onViewPhoto,
 }: {
   item: MenuItem;
+  /** Data URL of the owner's photo, when the item has one. */
+  photoSrc: string | undefined;
   onViewPhoto: (item: MenuItem, trigger: HTMLElement) => void;
 }) {
   const name = clampText(item.name, MAX_MENU_ITEM_NAME_LENGTH);
@@ -66,14 +68,14 @@ function MenuItemRow({
           <p className="mt-xs text-[13px] text-ink-muted">{details}</p>
         ) : null}
       </div>
-      {image ? (
+      {image && photoSrc ? (
         <button
           type="button"
           onClick={(event) => onViewPhoto(item, event.currentTarget)}
           aria-label={`View photo of ${name}`}
           className="h-[72px] w-[72px] shrink-0 overflow-hidden rounded-control border border-black/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
         >
-          <MenuPhoto image={image} name={name} />
+          <MenuPhoto src={photoSrc} name={name} />
         </button>
       ) : null}
     </li>
@@ -81,15 +83,16 @@ function MenuItemRow({
 }
 
 /**
- * Menu screen (PRD 5.5.6, customer-page-ui-spec.md 1.4). Items with an
- * approved AI photo show a thumbnail; tapping it opens the photo full screen
- * (AI_MENU_PHOTOS.md).
+ * Menu screen (PRD 5.5.6, customer-page-ui-spec.md 1.4). An item with an
+ * owner-uploaded photo shows a thumbnail; tapping it opens the photo full
+ * screen. Photos are optional — items without one look the same as before.
  */
 export function MenuScreen({
   config,
   businessType,
   menuItemLimit,
   menuDocument,
+  photos,
   theme,
   onBack,
 }: {
@@ -99,14 +102,17 @@ export function MenuScreen({
   menuItemLimit: number | null;
   /** The uploaded whole menu; shown exactly as uploaded, never split up. */
   menuDocument: MenuDocumentContent | null;
+  /** Stored dish photos by reference key (MOCK: IndexedDB). */
+  photos: Record<string, string>;
   theme: BrandTheme;
   onBack: () => void;
 }) {
   const title = menuTitle(config, businessType);
   const [viewing, setViewing] = useState<MenuItem | null>(null);
   const trigger = useRef<HTMLElement | null>(null);
-  const viewingImage: MenuImage | null =
+  const viewingImage =
     viewing && isValidMenuImage(viewing.image) ? viewing.image : null;
+  const viewingSrc = viewingImage ? photos[viewingImage.key] : undefined;
   // Items without a name are ignored; after a downgrade only the first N named
   // items are shown (business-rules.md 11 rule 5) — nothing is deleted.
   const categories = limitedMenuCategories(config.menu, menuItemLimit).map(
@@ -114,10 +120,6 @@ export function MenuScreen({
       name: clampText(category.name, MAX_MENU_CATEGORY_NAME_LENGTH),
       items: category.items,
     }),
-  );
-
-  const hasPhotos = categories.some((category) =>
-    category.items.some((item) => isValidMenuImage(item.image)),
   );
 
   function closeViewer() {
@@ -163,43 +165,41 @@ export function MenuScreen({
           ))}
         </section>
       ) : (
-        <>
-          <div className="mt-xl grid gap-xl">
-            {categories.map((category, categoryIndex) => (
-              <section key={categoryIndex}>
-                {category.name ? (
-                  <h2 className="text-[14px] font-medium uppercase tracking-[0.04em] text-ink-muted">
-                    {category.name}
-                  </h2>
-                ) : null}
-                <ul className="mt-sm grid gap-md">
-                  {category.items.map((item, itemIndex) => (
-                    <MenuItemRow
-                      key={itemIndex}
-                      item={item}
-                      onViewPhoto={(picked, element) => {
-                        trigger.current = element;
-                        setViewing(picked);
-                      }}
-                    />
-                  ))}
-                </ul>
-              </section>
-            ))}
-          </div>
-          {hasPhotos ? (
-            <p className="mt-xl text-[11px] text-ink-muted">
-              Photos are AI-generated for illustration.
-            </p>
-          ) : null}
-        </>
+        <div className="mt-xl grid gap-xl">
+          {categories.map((category, categoryIndex) => (
+            <section key={categoryIndex}>
+              {category.name ? (
+                <h2 className="text-[14px] font-medium uppercase tracking-[0.04em] text-ink-muted">
+                  {category.name}
+                </h2>
+              ) : null}
+              <ul className="mt-sm grid gap-md">
+                {category.items.map((item, itemIndex) => (
+                  <MenuItemRow
+                    key={itemIndex}
+                    item={item}
+                    photoSrc={
+                      isValidMenuImage(item.image)
+                        ? photos[item.image.key]
+                        : undefined
+                    }
+                    onViewPhoto={(picked, element) => {
+                      trigger.current = element;
+                      setViewing(picked);
+                    }}
+                  />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
       )}
-      {viewing && viewingImage ? (
+      {viewing && viewingSrc ? (
         <PhotoViewer
           name={clampText(viewing.name, MAX_MENU_ITEM_NAME_LENGTH)}
           price={clampText(viewing.price, MAX_MENU_ITEM_PRICE_LENGTH)}
           details={clampText(viewing.details, MAX_MENU_ITEM_DETAILS_LENGTH)}
-          image={viewingImage}
+          src={viewingSrc}
           onClose={closeViewer}
         />
       ) : null}

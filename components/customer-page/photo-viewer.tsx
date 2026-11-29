@@ -1,15 +1,13 @@
 "use client";
 
 /**
- * Full-screen dish photo (AI_MENU_PHOTOS.md section 3). Opens when a customer
- * taps a menu thumbnail and covers the whole phone screen.
+ * Full-screen dish photo. Opens when a customer taps a menu thumbnail and
+ * covers the whole phone screen.
  *
  *  - "Fit" (default) shows the whole photo, nothing cropped, on black.
  *  - "Fill screen" covers the entire screen, cropping the edges a little.
  *  - Close button, Escape key, and focus handling are built in; the page
  *    behind does not scroll while the photo is open.
- *  - The photo is always labelled as AI-generated, so customers are not
- *    misled about the real dish.
  *
  * `fixed inset-0` covers the real page; inside the dashboard preview the
  * phone frame has a transform, which keeps this overlay inside the frame.
@@ -17,20 +15,20 @@
 
 import { useEffect, useRef, useState } from "react";
 import { MenuPhoto } from "@/components/menu-photo";
-import type { MenuImage } from "@/lib/mock/customer-page";
 import { CloseIcon } from "./icons";
 
 export function PhotoViewer({
   name,
   price,
   details,
-  image,
+  src,
   onClose,
 }: {
   name: string;
   price: string;
   details: string;
-  image: MenuImage;
+  /** Data URL of the owner's photo for this dish. */
+  src: string;
   onClose: () => void;
 }) {
   const [fill, setFill] = useState(false);
@@ -83,7 +81,7 @@ export function PhotoViewer({
         }
       >
         <MenuPhoto
-          image={image}
+          src={src}
           name={name}
           fit={fill ? "cover" : "contain"}
         />
@@ -123,9 +121,6 @@ export function PhotoViewer({
         {details ? (
           <p className="mt-xs text-[13px] text-white/80">{details}</p>
         ) : null}
-        <p className="mt-sm text-[11px] text-white/80">
-          AI-generated image, for illustration
-        </p>
       </div>
     </div>
   );

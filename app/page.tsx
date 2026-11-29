@@ -231,10 +231,6 @@ export default async function HomePage({
                       <dt className="text-ink-muted">Monthly scans</dt>
                       <dd>{limitLabel(plan.monthly_scans)}</dd>
                     </div>
-                    <div className="flex justify-between gap-md">
-                      <dt className="text-ink-muted">Menu items</dt>
-                      <dd>{limitLabel(plan.page.menu_items)}</dd>
-                    </div>
                   </dl>
                   <div className="mt-xl">
                     <ButtonLink

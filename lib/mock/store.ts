@@ -754,13 +754,13 @@ function sanitizeMenu(raw: unknown): MenuConfig {
           // dish after a save/reload. Old saved items without one still work:
           // the adapter derives a stable id from the list + item name.
           ...(isValidMenuItemId(item.id) ? { id: item.id } : {}),
-          // Rebuilt field by field: no extra keys survive (AI_MENU_PHOTOS.md).
+          // Rebuilt field by field: no extra keys survive.
           ...(isValidMenuImage(item.image)
             ? {
                 image: {
                   key: item.image.key,
-                  variant: item.image.variant,
-                  ai: true as const,
+                  width: item.image.width,
+                  height: item.image.height,
                 },
               }
             : {}),

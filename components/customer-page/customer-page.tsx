@@ -9,7 +9,9 @@ import { businessOwnsSlug } from "@/lib/mock/locations";
 import { displayableLogo, resolveStoredPage } from "@/lib/mock/store";
 import { supportsLoyalty } from "@/lib/plan-features";
 import { useBusiness, useStoredPageData } from "@/lib/use-business";
+import { menuPhotoRefs } from "@/lib/mock/menu-photos";
 import { useMenuDocument } from "@/lib/use-menu-document";
+import { useMenuPhotos } from "@/lib/use-menu-photos";
 import { useLoyaltyState } from "@/lib/use-loyalty";
 import {
   clampText,
@@ -134,6 +136,12 @@ export function CustomerPage(props: CustomerPageProps) {
   const menuDocument = useMenuDocument(
     slug,
     Boolean(effectiveConfig?.menu.document),
+  );
+  // MOCK ONLY: the photos owners upload for individual dishes live in
+  // IndexedDB and are loaded after mount, like the menu document.
+  const menuPhotos = useMenuPhotos(
+    slug,
+    effectiveConfig ? menuPhotoRefs(effectiveConfig.menu) : [],
   );
   // Colours and page background come only from getBrandTheme (business-rules 10).
   const theme = getBrandTheme(effectiveBusiness);
@@ -315,6 +323,7 @@ export function CustomerPage(props: CustomerPageProps) {
             menuDocument={
               effectiveConfig.menu.document ? menuDocument : null
             }
+            photos={menuPhotos}
             theme={theme}
             onBack={goHome}
           />

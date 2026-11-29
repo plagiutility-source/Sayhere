@@ -15,7 +15,6 @@ import Link from "next/link";
 import { getBrandTheme } from "@/lib/brand/theme";
 import { formatLongDate } from "@/lib/dashboard/metrics";
 import {
-  aiImageAllowanceLabel,
   limitLabel,
   planOrder,
   planPriceLabel,
@@ -173,14 +172,6 @@ export function BillingContent({ data }: { data: BillingPageData }) {
                   <div className="flex justify-between gap-3">
                     <dt className="text-ink-muted">Monthly scans</dt>
                     <dd>{limitLabel(row.monthly_scans)}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-ink-muted">Menu items</dt>
-                    <dd>{limitLabel(row.page.menu_items)}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-ink-muted">AI dish photos</dt>
-                    <dd>{aiImageAllowanceLabel(row.page.ai_images)}</dd>
                   </div>
                 </dl>
 
