@@ -145,6 +145,18 @@ Production host is **Netlify, Free plan**: Netlify permits commercial use on Fre
 Hobby restricts projects to non-commercial personal use. Deploys run from Git — connect the
 repository in Netlify, set the production branch to `adarsh`, and every push to it builds.
 
+1. Netlify → **Add new site → Import an existing project** → GitHub → `plagiutility-source/Sayhere`.
+2. Leave the build command, publish directory and Node version empty or as detected —
+   `netlify.toml` supplies all three.
+3. **Site configuration → Build & deploy → Branches and deploy contexts**: production branch
+   `adarsh`.
+4. **Site configuration → Environment variables**: add `NEXT_PUBLIC_SUPABASE_URL` and
+   `NEXT_PUBLIC_SUPABASE_ANON_KEY` (Supabase → Project Settings → API), scope *All* / *Production*,
+   then trigger a deploy.
+5. Supabase → **Authentication → URL Configuration**: set the Site URL to the Netlify URL and add
+   `https://<site>.netlify.app/auth/callback`, `/verify-email`, `/forgot-password` to the redirect
+   allowlist.
+
 `netlify.toml` carries the build settings, so the site needs no manual build configuration:
 
 | Setting | Value |

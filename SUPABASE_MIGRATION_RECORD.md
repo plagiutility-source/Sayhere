@@ -443,9 +443,21 @@ Supabase security + performance advisors; RLS coverage query on the dev project.
 
 ### 10.2 Blockers that must be closed before production
 
-1. **No production Supabase project.** Only `fqohmyvhgolaacdczjhw` exists ("Adarsh",
-   `ap-northeast-1`, Postgres 17) and it is the **dev** project with seed data. Production needs its
-   own project, its own keys, and the migrations replayed there.
+1. **Production backend is the existing "Adarsh" project — accepted, with conditions.** Owner
+   decision 2026-11-30: launch on `fqohmyvhgolaacdczjhw` ("Adarsh", `ap-northeast-1`, Postgres 17,
+   Free plan) as the production backend instead of opening a second project, and revisit a separate
+   production project when there is funding. Consequences that stay open until then:
+   - the two demo accounts from `supabase/dev-seed/` still exist in it with the password published
+     in this repository, so any reader can sign in to Cafe Aroma / Blue Lagoon Hotel. Remove those
+     tenants and `auth.users` rows (or rotate the passwords) before announcing the URL
+     ([dev-seed README](supabase/dev-seed/README.md)). Verified 2026-11-30 on `fqohmyvhgolaacdczjhw`:
+     `auth.users` = 2 (`owner.a@example.com`, `owner.b@example.com`), `businesses` = 2 (Cafe
+     Aroma, Blue Lagoon Hotel), `memberships` = 2, `feedback` = 5, public tables `businesses,
+     feedback, memberships, page_events, profiles, review_pages, scan_events`. That seed is the
+     entire dataset, so there is no real customer data to migrate or preserve;
+   - Free plan has no automatic backups: take a manual `pg_dump` before any risky change;
+   - Free projects pause after 7 days without traffic and need a manual restore from the dashboard;
+   - the region is `ap-northeast-1` while the customers are in India — accepted latency.
 2. **Dev seed is out of the production chain.** `20261128060943_seed_development_tenants.sql` was
    moved from `supabase/migrations/` to `supabase/dev-seed/` (with its own README), so replaying the
    migrations folder into production no longer creates `owner.a@` / `owner.b@` / `DevPass123!`.
@@ -467,10 +479,14 @@ Supabase security + performance advisors; RLS coverage query on the dev project.
    (`npm run build`), the publish directory (`.next`) and Node 22; the Next.js runtime
    (`@netlify/plugin-nextjs`, OpenNext based) is installed by Netlify itself and deliberately not
    pinned, and Netlify has announced Next.js 16 deploy support. Evidence: `npm run build` exits 0
-   both with `.env.local` present and with it moved away, so an empty-env deploy builds. Owner-side
+   both with `.env.local` present and with it moved away, so an empty-env deploy builds; the same
+   build served by `next start` on the "Adarsh" keys answered `/login` 200, `/pricing` 200,
+   `/r/aroma1` 200 and `/dashboard` 307 (redirect to `/login`). Owner-side
    remainder: create the site from this repository, set the production branch to `adarsh`, and set
-   `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_ANON_KEY` in the site's environment
-   variables. `wrangler` and `@opennextjs/cloudflare` stay in `devDependencies` as the later
+   `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_ANON_KEY` to the values of the "Adarsh" project
+   (`https://fqohmyvhgolaacdczjhw.supabase.co` and its anon key) in the site's environment
+   variables. Then set that site URL as the Supabase project's Site URL with
+   `/auth/callback`, `/verify-email` and `/forgot-password` in the redirect allowlist. `wrangler` and `@opennextjs/cloudflare` stay in `devDependencies` as the later
    Cloudflare path; no wrangler config or deploy script is committed for it.
 6. **Google sign-in is hidden but not available** (§8.9). The buttons render only with
    `NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED=true`, so there is no dead end, but because the provider is not
