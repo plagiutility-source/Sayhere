@@ -12,7 +12,8 @@ import {
   scanTotalForRange,
   type ScanRange,
 } from "@/lib/dashboard/metrics";
-import type { DashboardMock } from "@/lib/mock/dashboard";
+import type { DashboardMock, MockPlanStatus } from "@/lib/mock/dashboard";
+import { limitLabel } from "@/lib/mock/plans";
 import { withDemo, type DemoScenario } from "@/lib/mock/demo";
 import { ShareQrPlaceholder } from "./empty-state";
 import { DownloadIcon, PlusIcon } from "./icons";
@@ -29,7 +30,23 @@ import {
 import { StatCard } from "./stat-card";
 
 /** Header block: title + subtitle on the left; Export + Add location on the right. */
-function DashboardHeader({ businessName }: { businessName: string }) {
+function DashboardHeader({
+  businessName,
+  status,
+}: {
+  businessName: string;
+  /** The server-owned limits, so the copy never hardcodes a plan number. */
+  status: MockPlanStatus;
+}) {
+  const atLimit =
+    status.location_limit !== null &&
+    status.locations_used >= status.location_limit;
+  const limitText =
+    status.location_limit === null
+      ? "unlimited locations"
+      : `${limitLabel(status.location_limit)} ${
+          status.location_limit === 1 ? "location" : "locations"
+        }`;
   return (
     <header className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
       <div className="min-w-0">
@@ -55,16 +72,19 @@ function DashboardHeader({ businessName }: { businessName: string }) {
           <button
             type="button"
             disabled
-            title="Your plan includes 1 location"
+            title={atLimit ? `Your plan includes ${limitText}.` : undefined}
             className="inline-flex h-10 items-center gap-2 rounded-control bg-brand-blue px-3 text-[13px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
           >
             <PlusIcon size={16} />
             Add location
           </button>
         </div>
-        {/* Add location is disabled because every mock plan allows 1 location. */}
+        {/* Adding a location lives on /locations; this shortcut mirrors the
+            server-owned limit so the two screens cannot disagree. */}
         <p className="text-[12px] text-ink-muted">
-          Your plan includes 1 location.
+          {atLimit
+            ? `Your plan includes ${limitText}.`
+            : `${status.locations_used} of ${limitText} used.`}
         </p>
       </div>
     </header>
@@ -154,7 +174,7 @@ export function DashboardContent({
 
   return (
     <div className="flex flex-col gap-6">
-      <DashboardHeader businessName={business.name} />
+      <DashboardHeader businessName={business.name} status={data.status} />
 
       {!loading && data.plan.id === "free" ? (
         <FreePlanBanner demo={demo} />

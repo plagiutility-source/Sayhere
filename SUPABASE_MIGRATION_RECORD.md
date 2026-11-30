@@ -9,7 +9,7 @@ the decisions, the gotchas and the next task all live here.
 `DONE` / `IN PROGRESS` / `PENDING`, add new gotchas, append to the change log — then commit it
 on the working branch. Nothing about the task state should live only in a chat.
 
-Last updated: 2026-11-30 · Record version: 4 · Branch `adarsh` @ `3971447` (+ this revision)
+Last updated: 2026-11-30 · Record version: 5 · Branch `adarsh` @ `b2c09d1` (+ this revision)
 
 ---
 
@@ -217,12 +217,17 @@ confirmed by reading the row back with `execute_sql`, not by trusting the UI:
 Seed data touched by the test was restored (`tagline`, `google_review_url`); the real
 `PageConfig` and `social_links` written by the test were kept deliberately.
 
-### Stage 9 — Findings from the read-through `OPEN` (see §8.7–§8.9)
-- Add-location is unreachable with the current plan catalogue (all plans: 1 location).
-- Two stale stage-1 strings still ship: `locations-content.tsx` hardcodes "Your plan includes 1
-  location", and Settings says "Nothing is uploaded in this demo" next to the logo uploader.
-- Google sign-in is wired in code but the provider is disabled in the project (`400 … provider is
-  not enabled`), so the button on `/login` and `/signup` is a dead end.
+### Stage 9 — Findings from the read-through `DONE` (§8.7–§8.9)
+- Add-location is unreachable with the current plan catalogue (all plans: 1 location). Fixed in the
+  UI: the limit now comes from `businesses.location_limit` (the value the trigger enforces), so the
+  control enables itself as soon as a tenant's limit is raised. The plan-catalogue decision is still
+  open (§8.7).
+- Two stale stage-1 strings shipped: `locations-content.tsx` hardcoded "Your plan includes 1
+  location", and Settings said "Nothing is uploaded in this demo" next to the logo uploader. Both
+  corrected; the dashboard header's copy was fixed the same way (§8.8).
+- Google sign-in was wired in code but the provider is disabled in the project (`400 … provider is
+  not enabled`), so the button was a dead end. The button and its "or" divider now render only when
+  `NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED=true` (§8.9).
 - `README.md` still described the mock-only frontend; it has been corrected and now points at this
   record for status and launch blockers.
 
@@ -240,13 +245,16 @@ Seed data touched by the test was restored (`tagline`, `google_review_url`); the
 | `20261128060704_create_profiles_table_and_auth_triggers.sql` | `profiles`, `handle_new_user`, `handle_user_email_change` |
 | `20261128060909_create_core_tenant_tables.sql` | businesses / memberships / review_pages / feedback / scan_events / page_events |
 | `20261128060926_add_tenant_isolation_helpers_and_rls.sql` | helpers + RLS |
-| `20261128060943_seed_development_tenants.sql` | dev seed (2 businesses, 2 users) |
 | `20261128061320_add_backend_rpcs_storage_and_realtime.sql` | guest RPCs, storage policies |
 | `20261128061535_harden_helper_functions.sql` | pinned `search_path`, tightened policies |
 | `20261128065356_grant_business_type_update.sql` | `business_type` updatable inside locked category |
 | `20261128065842_extend_public_page_payload.sql` | extra fields for `/r/[slug]` |
 | `20261128070000_relax_category_confirmation_text.sql` | confirmation text validation loosened |
 | `20261128081805_align_seed_scan_cycle_window.sql` | dev seed scan window correction |
+
+The dev seed (`20261128060943_seed_development_tenants.sql`) is no longer in
+`supabase/migrations/`; it lives in `supabase/dev-seed/` with a README. A production replay of the
+migrations folder therefore cannot create the demo logins.
 
 **RPCs:** `create_business`, `get_public_page`, `record_scan`, `record_page_event`,
 `submit_feedback`, `active_page`, `business_role`, `has_business_role`, `is_business_member`,
@@ -266,7 +274,7 @@ Seed data touched by the test was restored (`tagline`, `google_review_url`); the
 | `/dashboard/feedback` | `feedback` | **live** |
 | `/dashboard/analytics` | `scan_events`, `page_events` | **live** |
 | `/dashboard/settings` | `businesses` | **live**, save verified (Stage 8) |
-| `/dashboard/locations` | `review_pages` | **live**, regenerate verified; **add is unreachable** — all plans allow 1 location (§8.7) |
+| `/dashboard/locations` | `review_pages` | **live**, regenerate verified; add-location follows the server-owned `location_limit` (§8.7) |
 | `/dashboard/customer-page` | `review_pages.page_config` + `businesses.social_links` | **live**, save verified (Stage 8) |
 | `/dashboard/billing` | `businesses` plan + usage counts | **read-only** — no subscription/payment tables |
 | `/dashboard/loyalty` | `LoyaltyComingSoon` on mocks | **intentionally not wired** — no loyalty tables |
@@ -294,8 +302,13 @@ scenario helper. Do not delete them until loyalty is wired.
 - Location-limit trigger: own-tenant insert past the plan limit → `23514 location_limit_reached`.
 - Google provider: `GET /auth/v1/authorize?provider=google` → `400 … provider is not enabled`.
 - `/` renders the saved tagline and the Wi-Fi button after the editor save (public RPC path).
+- Stage 9 fixes (v5): `npx tsc -b --noEmit` → exit 0 and `npm run build` → exit 0 (24 routes)
+  after the copy/limit/Google changes. The changed screens were **not** re-opened in a browser, so
+  the new copy is checked by inspection only.
+- Dev seed move: `ls supabase/migrations` → 9 files, no seed; `ls supabase/dev-seed` → the seed +
+  README. The dev project already had the migration applied, so its data is unchanged.
 - **Not** verified: loyalty; billing mutations; `auth_leaked_password_protection`;
-  `createLocation` through the UI (unreachable, see §8.7).
+  `createLocation` through the UI (limit still 1, see §8.7).
 
 ---
 
@@ -321,22 +334,27 @@ new environments will start from the placeholder and the normalizer handles it, 
 by editing the page once. Editing an already-applied migration is not allowed, so leave the file
 alone.
 
-**8.7 Add-location is unreachable** — `lib/mock/plans.ts` gives both Free and Starter
-`locations: 1`, and `locations-content.tsx` derives `atLimit` from that catalogue, so the button is
-always disabled and `createLocation` is dead code from the product's point of view. Decide: raise
-the Starter limit (and mirror it in `businesses.location_limit`, which the DB trigger enforces), or
-remove the control until a plan allows it. This is a product decision, not a code bug.
+**8.7 Add-location reachability** — `FIXED` in the UI. `getLocationsData` now returns the
+server-owned `businesses.location_limit` as `LocationsData.locationLimit`, and
+`locations-content.tsx` derives `atLimit` and its copy from that instead of `plans[…].locations`;
+the dashboard header does the same from the plan status. When a tenant's limit is raised in the
+database (manual/enterprise), the control enables itself and `createLocation` becomes reachable with
+no code change. **Still a product decision:** whether Starter should ship with more than one
+location. Until it does, both plans are `locations: 1` and the button is disabled for the seed
+tenants — which now matches the trigger instead of contradicting it.
 
-**8.8 Stale stage-1 copy** — `locations-content.tsx` hardcodes "Your plan includes 1 location" in
-the title and the at-limit paragraph even though the plan catalogue is the source of truth; Settings
-shows "Nothing is uploaded in this demo" beside the logo uploader. Both are wrong once uploads move
-off the mock, and the location text is wrong for any plan with more than one location.
+**8.8 Stale stage-1 copy** — `DONE`. `locations-content.tsx` builds "Your plan includes N
+location(s)" from the limit; `dashboard-content.tsx` no longer hardcodes the sentence; Settings now
+says the logo "is saved with your business profile", which is literally true because
+`saveBusinessSettings` persists the downscaled data URL to `businesses.logo_url`.
 
-**8.9 Google sign-in** — `components/google-button.tsx` calls `signInWithOAuth({ provider:
-"google" })` and `app/auth/callback/route.ts` exists, but the project has no Google provider
-configured (`/auth/v1/authorize?provider=google` → `provider is not enabled`). Enable it in the
-Supabase dashboard with a Google client id/secret and allow the app origin in the redirect
-allowlist, or hide the button until then.
+**8.9 Google sign-in** — `FIXED` for the dead end. `components/google-button.tsx` exports
+`googleOAuthEnabled = process.env.NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED === "true"`; `/login` and
+`/signup` render the button and the "or" divider only when it is true. With the flag unset (the
+current state) both pages offer email/password only. To turn Google on: configure the provider in
+the Supabase dashboard (Google client id/secret, redirect
+`https://<project>.supabase.co/auth/v1/callback`, app origin in the allowlist), then set
+`NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED=true` and redeploy. The flag is documented in `env.example.txt`.
 
 **8.6 Optional hardening** — add integration tests for the RPCs (`record_scan`,
 `submit_feedback`, `create_business`) since those are the anon-facing write paths.
@@ -380,6 +398,9 @@ Gotchas, in the order you will hit them:
 7. **`PROGRESS.md` and `MERGE_PROGRESS.md` predate this work** (last touched `1570a90` and
    `8e86805`). They describe the earlier Turso/Firebase-era app. This file is the source of truth
    for the Supabase migration.
+8. **`NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED`** (optional, defaults off): only `true` shows the Google
+   button. Leave it unset until the Supabase project has a Google provider, otherwise the button is
+   a dead end (`provider is not enabled`).
 
 ---
 
@@ -407,11 +428,11 @@ Supabase security + performance advisors; RLS coverage query on the dev project.
 1. **No production Supabase project.** Only `fqohmyvhgolaacdczjhw` exists ("Adarsh",
    `ap-northeast-1`, Postgres 17) and it is the **dev** project with seed data. Production needs its
    own project, its own keys, and the migrations replayed there.
-2. **The dev seed is a real migration.** `20261128060943_seed_development_tenants.sql` inserts
-   `owner.a@example.com` / `owner.b@example.com` with password `DevPass123!`. It carries a warning
-   comment but **no guard**, so replaying the migration folder into production *would create those
-   logins*. Before the first production replay: remove it from the production chain (separate
-   folder/ignore list, or gate it on an environment flag), and verify no seed rows exist there.
+2. **Dev seed is out of the production chain.** `20261128060943_seed_development_tenants.sql` was
+   moved from `supabase/migrations/` to `supabase/dev-seed/` (with its own README), so replaying the
+   migrations folder into production no longer creates `owner.a@` / `owner.b@` / `DevPass123!`.
+   When standing up production, confirm the fresh project has no rows in `auth.users` or
+   `businesses` after the replay. The dev project already had the seed applied; its data is intact.
 3. **`auth_leaked_password_protection` is disabled** (Supabase security advisor). Enable in
    dashboard → Authentication → Providers. Manual; cannot be done by SQL.
 4. **Auth email and site URLs are unconfigured.** Signup verification and password reset use
@@ -420,8 +441,9 @@ Supabase security + performance advisors; RLS coverage query on the dev project.
 5. **No deployment target.** `wrangler` and `@opennextjs/cloudflare` sit in `devDependencies`, but
    there is no wrangler config, no deploy script, no CI, no hosting file. Decide Node host vs
    Workers/OpenNext, then set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` there.
-6. **Google sign-in is wired but disabled** (§8.9). The buttons on `/login` and `/signup` fail
-   with `provider is not enabled`. Enable the provider or hide the button before launch.
+6. **Google sign-in is hidden but not available** (§8.9). The buttons render only with
+   `NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED=true`, so there is no dead end, but because the provider is not
+   configured, Google sign-in is not offered yet. Configure the provider before enabling the flag.
 7. **Docs are wrong for production.** There is no `.env.example`, and `README.md` still says
    "Stage 1 frontend … no database, auth backend … data is stored in this browser only
    (localStorage)". Rewrite the run/deploy/env sections (and fix or delete the `?demo=` section).
@@ -451,3 +473,4 @@ Supabase security + performance advisors; RLS coverage query on the dev project.
 | 2026-11-30 | v2: replaced by this record — full stage log, decisions, schema, screen matrix, evidence, ordered backlog, environment gotchas. |
 | 2026-11-30 | v3: §10 production readiness with today's verified checks (typecheck, build, RLS coverage, advisors) and the 10 launch blockers. |
 | 2026-11-30 | v4: Stage 8 — every client write exercised in the browser and confirmed in Postgres; Stage 9 findings (add-location unreachable, stale copy, Google provider disabled); README corrected. |
+| 2026-11-30 | v5: Stage 9 closed — location limits and copy follow `businesses.location_limit`; Settings logo copy corrected; Google button gated behind `NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED`; dev seed moved to `supabase/dev-seed/` so a production replay cannot create demo logins. |

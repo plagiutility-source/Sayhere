@@ -45,14 +45,17 @@ export function LocationsContent({ data }: { data: LocationsData }) {
   const origin = useOrigin();
   const business = data.business;
   const theme = getBrandTheme(business);
-  const plan = data.plan;
 
   const [locations, setLocations] = useState<MockLocation[]>(data.locations);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = locations.find((row) => row.id === selectedId) ?? locations[0];
 
-  const locationLimit = plan.locations;
-  const atLimit = locationLimit !== null && locations.length >= locationLimit;
+  // The limit comes from the business row, because that is what the database
+  // trigger enforces. Deriving it from the plan catalogue meant the UI could
+  // disagree with the server (and hardcoded "1 location" in the copy).
+  const locationLimit = data.locationLimit;
+  const atLimit = locations.length >= locationLimit;
+  const limitText = `${limitLabel(locationLimit)} ${locationLimit === 1 ? "location" : "locations"}`;
 
   const [addOpen, setAddOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -84,7 +87,7 @@ export function LocationsContent({ data }: { data: LocationsData }) {
             type="button"
             disabled={atLimit}
             onClick={() => setAddOpen(true)}
-            title={atLimit ? "Your plan includes 1 location" : undefined}
+            title={atLimit ? `Your plan includes ${limitText}.` : undefined}
             className="inline-flex h-10 items-center gap-2 rounded-control bg-brand-blue px-3 text-[13px] font-medium text-white hover:bg-brand-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <PlusIcon size={16} />
@@ -92,13 +95,11 @@ export function LocationsContent({ data }: { data: LocationsData }) {
           </button>
           {atLimit ? (
             <p className="text-[12px] text-ink-muted">
-              Your plan includes 1 location.
+              Your plan includes {limitText}.
             </p>
           ) : (
             <p className="text-[12px] text-ink-muted">
-              {locationLimit === null
-                ? `Using ${locations.length} locations`
-                : `${locations.length} of ${limitLabel(locationLimit)} locations used`}
+              {locations.length} of {limitText} used
             </p>
           )}
         </div>

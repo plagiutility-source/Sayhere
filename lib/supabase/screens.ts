@@ -70,6 +70,8 @@ export type LocationsData = {
   business: LocationsBusiness;
   locations: MockLocation[];
   plan: Plan;
+  /** The server-owned limit the trigger enforces, not the plan catalogue. */
+  locationLimit: number;
 };
 
 export function businessForScreen(business: BusinessRow): LocationsBusiness {
@@ -142,6 +144,7 @@ export async function getLocationsData(tenant: Tenant): Promise<LocationsData> {
     business: businessForScreen(tenant.business),
     locations,
     plan: plans[planIdFor(tenant.business) as PlanId],
+    locationLimit: tenant.business.location_limit,
   };
 }
 

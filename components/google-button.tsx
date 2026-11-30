@@ -13,9 +13,20 @@ type GoogleButtonProps = {
 };
 
 /**
- * Google sign-in through Supabase Auth. It stays disabled with a clear message
- * until the Google provider is enabled in the Supabase dashboard, so it can
- * never pretend to have signed someone in.
+ * Whether the Google provider is live. The Supabase project has no Google
+ * client configured, so an enabled button only led to a dead end
+ * (`provider is not enabled`). Keep it false until the dashboard provider and
+ * the Google OAuth client exist, then set
+ * `NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED=true`. The auth pages hide the button and
+ * the "or" divider while it is false.
+ */
+export const googleOAuthEnabled =
+  process.env.NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED === "true";
+
+/**
+ * Google sign-in through Supabase Auth. Rendered only while
+ * `googleOAuthEnabled` is true, so the button never sits on the page as a dead
+ * end.
  */
 export function GoogleButton({
   redirectTo,
@@ -25,6 +36,7 @@ export function GoogleButton({
   const [pending, setPending] = useState(false);
 
   async function handleClick() {
+    if (!googleOAuthEnabled) return;
     setPending(true);
     try {
       const supabase = createClient();

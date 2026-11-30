@@ -6,7 +6,10 @@ import { useRouter } from "next/navigation";
 import { AuthCard } from "@/components/auth-card";
 import { Button } from "@/components/button";
 import { FormMessage } from "@/components/form-message";
-import { GoogleButton } from "@/components/google-button";
+import {
+  GoogleButton,
+  googleOAuthEnabled,
+} from "@/components/google-button";
 import { Input } from "@/components/input";
 import { PasswordInput } from "@/components/password-input";
 import { Spinner } from "@/components/spinner";
@@ -122,19 +125,23 @@ export default function SignupPage() {
         </Button>
       </form>
 
-      <div className="my-xl flex items-center gap-md" aria-hidden="true">
-        <span className="h-px flex-1 bg-black/10" />
-        <span className="text-[12px] uppercase tracking-[0.05em] text-ink-muted">
-          or
-        </span>
-        <span className="h-px flex-1 bg-black/10" />
-      </div>
+      {googleOAuthEnabled ? (
+        <>
+          <div className="my-xl flex items-center gap-md" aria-hidden="true">
+            <span className="h-px flex-1 bg-black/10" />
+            <span className="text-[12px] uppercase tracking-[0.05em] text-ink-muted">
+              or
+            </span>
+            <span className="h-px flex-1 bg-black/10" />
+          </div>
 
-      <GoogleButton
-        redirectTo="/onboarding"
-        onFailure={setFormError}
-        helperText="Your Google email is already verified."
-      />
+          <GoogleButton
+            redirectTo="/onboarding"
+            onFailure={setFormError}
+            helperText="Your Google email is already verified."
+          />
+        </>
+      ) : null}
 
       <p className="mt-2xl text-[12px] leading-relaxed text-ink-muted">
         By creating an account you agree to our{" "}

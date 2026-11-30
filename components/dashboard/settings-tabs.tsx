@@ -180,8 +180,8 @@ export function BusinessProfileTab({
       return;
     }
     setLogoError(undefined);
-    // Mock only: nothing is uploaded. Downscale to <= 256 px so the data URL
-    // fits in localStorage (lib/mock/store.ts).
+    // Downscale to <= 256 px, then save the data URL on the business row
+    // (`saveBusinessSettings`), so the logo survives a reload.
     const dataUrl = await logoDataUrlFromFile(file);
     if (!dataUrl) {
       setLogoError("Could not read that image. Choose another file.");
@@ -427,7 +427,8 @@ export function BusinessProfileTab({
         ) : null}
         <p className="mt-2 text-[12px] text-ink-muted">
           PNG, JPEG or WebP up to 1 MB. Removing the logo returns to the default
-          logo for your business type. Nothing is uploaded in this demo.
+          logo for your business type. The image is saved with your business
+          profile.
         </p>
       </div>
 
