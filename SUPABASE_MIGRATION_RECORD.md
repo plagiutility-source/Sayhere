@@ -9,7 +9,7 @@ the decisions, the gotchas and the next task all live here.
 `DONE` / `IN PROGRESS` / `PENDING`, add new gotchas, append to the change log — then commit it
 on the working branch. Nothing about the task state should live only in a chat.
 
-Last updated: 2026-11-30 · Record version: 6 · Branch `adarsh` @ `5e78c7f` (+ this revision)
+Last updated: 2026-11-30 · Record version: 7 · Branch `adarsh` @ `07266a8` (+ this revision)
 
 ---
 
@@ -359,6 +359,24 @@ the Supabase dashboard (Google client id/secret, redirect
 **8.6 Optional hardening** — add integration tests for the RPCs (`record_scan`,
 `submit_feedback`, `create_business`) since those are the anon-facing write paths.
 
+**8.10 Password-breach check (Free-plan substitute for the Pro toggle)** — `DONE`.
+`lib/supabase/password-check.ts` hashes the password locally (Web Crypto SHA-1) and asks
+HaveIBeenPwned for the five-character hash prefix only, with `Add-Padding: true` so response size
+leaks nothing; entries at index 0 are decoys and are ignored by requiring a count above zero. The
+signup form blocks a known-breached password with `PASSWORD_BREACHED_MESSAGE`. Fails open after a
+4 s timeout. `npx tsc -b --noEmit` exit 0; the range lookup was exercised from Node against the
+live API (`password` and `123456` → breached, a random 26-character password → safe).
+
+**8.11 Password-reset entry point** — `PENDING`, a real launch gap. Changing a password is
+possible once signed in (Settings → Security, `supabase.auth.updateUser({ password })`, verified
+in Stage 8), so the reset link does create a usable session. But `requestPasswordReset` redirects
+to `/login`, and `/login` renders the normal sign-in form asking for the *current* password, so a
+user who genuinely forgot it is dropped on a screen that cannot help them - they have to notice
+they are already signed in and find Settings. Fix: a `/reset-password` page that detects the
+recovery session, asks for the new password (with `checkPasswordBreached`), and routes to
+`/dashboard`; add that path to the Supabase redirect allowlist. One more gap: the reset *email* still uses Supabase's default sender until custom SMTP is
+configured (§10.2 item 4).
+
 ---
 
 ## 9. Environment, run and preview
@@ -433,8 +451,13 @@ Supabase security + performance advisors; RLS coverage query on the dev project.
    migrations folder into production no longer creates `owner.a@` / `owner.b@` / `DevPass123!`.
    When standing up production, confirm the fresh project has no rows in `auth.users` or
    `businesses` after the replay. The dev project already had the seed applied; its data is intact.
-3. **`auth_leaked_password_protection` is disabled** (Supabase security advisor). Enable in
-   dashboard → Authentication → Providers. Manual; cannot be done by SQL.
+3. **Leaked-password protection is Pro-only.** The GoTrue toggle refuses the Free plan
+   ("Configuring leaked password protection via HaveIBeenPwned.org is available on Pro Plans and
+   up"). Compensating control shipped: `lib/supabase/password-check.ts` calls the HaveIBeenPwned
+   range API with k-anonymity (only five SHA-1 characters leave the browser, `Add-Padding` on) from
+   the signup form, and a breached password is rejected. It **fails open** on network failure, and
+   it only guards the signup form — Supabase would still accept a breached password set another
+   way. Upgrade to Pro and enable the toggle for the authoritative control.
 4. **Auth email and site URLs are unconfigured.** Signup verification and password reset use
    Supabase's default SMTP; production needs a custom SMTP provider + sender domain, the Site URL,
    and redirect allowlist entries for `/verify-email` and `/forgot-password`.
@@ -474,5 +497,6 @@ Supabase security + performance advisors; RLS coverage query on the dev project.
 | 2026-11-30 | v2: replaced by this record — full stage log, decisions, schema, screen matrix, evidence, ordered backlog, environment gotchas. |
 | 2026-11-30 | v3: §10 production readiness with today's verified checks (typecheck, build, RLS coverage, advisors) and the 10 launch blockers. |
 | 2026-11-30 | v4: Stage 8 — every client write exercised in the browser and confirmed in Postgres; Stage 9 findings (add-location unreachable, stale copy, Google provider disabled); README corrected. |
+| 2026-11-30 | v7: Free-plan leaked-password substitute shipped (`lib/supabase/password-check.ts`, wired into signup) and §10.2 item 3 rewritten; §8.11 records the incomplete reset flow. |
 | 2026-11-30 | v6: production-docs blocker closed — `README.md` routes/env/migration table/blockers corrected and §10.2 item 7 marked DONE. |
 | 2026-11-30 | v5: Stage 9 closed — location limits and copy follow `businesses.location_limit`; Settings logo copy corrected; Google button gated behind `NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED`; dev seed moved to `supabase/dev-seed/` so a production replay cannot create demo logins. |

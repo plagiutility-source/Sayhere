@@ -41,6 +41,7 @@ import {
   LOGO_MAX_SOURCE_BYTES,
 } from "@/lib/mock/store";
 import { createClient } from "@/lib/supabase/client";
+import { checkPasswordBreached } from "@/lib/supabase/password-check";
 import type {
   BusinessSettingsPatch,
   WriteResult,
@@ -52,6 +53,7 @@ import {
   MAX_EMAIL_LENGTH,
   MAX_TAGLINE_LENGTH,
   MIN_PASSWORD_LENGTH,
+  PASSWORD_BREACHED_MESSAGE,
   PASSWORD_LENGTH_MESSAGE,
 } from "@/lib/validation";
 import { ReauthDialog } from "./reauth-dialog";
@@ -848,6 +850,14 @@ export function AccountSecurityTab({
     }
 
     setSaving(true);
+    // Same HaveIBeenPwned check as signup: the Pro-only Supabase toggle is off
+    // on this plan, so a new password is screened here before it is saved.
+    if ((await checkPasswordBreached(newPassword)) === "breached") {
+      setSaving(false);
+      setPasswordError(PASSWORD_BREACHED_MESSAGE);
+      return;
+    }
+
     const supabase = createClient();
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     if (error) {

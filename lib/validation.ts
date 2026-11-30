@@ -68,3 +68,5 @@ export function isValidEmail(value: string): boolean {
 /** Shared message so every form words the requirement the same way. */
 export const EMAIL_FORMAT_MESSAGE = "Enter a valid email address.";
 export const PASSWORD_LENGTH_MESSAGE = `Use at least ${MIN_PASSWORD_LENGTH} characters.`;
+export const PASSWORD_BREACHED_MESSAGE =
+  "That password appears in a known data breach. Choose one you have not used elsewhere.";

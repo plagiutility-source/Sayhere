@@ -14,11 +14,13 @@ import { Input } from "@/components/input";
 import { PasswordInput } from "@/components/password-input";
 import { Spinner } from "@/components/spinner";
 import { signUp } from "@/lib/supabase/auth";
+import { checkPasswordBreached } from "@/lib/supabase/password-check";
 import {
   EMAIL_FORMAT_MESSAGE,
   isValidEmail,
   MAX_EMAIL_LENGTH,
   MIN_PASSWORD_LENGTH,
+  PASSWORD_BREACHED_MESSAGE,
   PASSWORD_LENGTH_MESSAGE,
 } from "@/lib/validation";
 
@@ -63,6 +65,15 @@ export default function SignupPage() {
     if (!validate()) return;
 
     setSubmitting(true);
+
+    // Supabase's leaked-password protection is Pro-only, so the HaveIBeenPwned
+    // check runs here instead. It fails open: an outage does not block signup.
+    if ((await checkPasswordBreached(password)) === "breached") {
+      setPasswordError(PASSWORD_BREACHED_MESSAGE);
+      setSubmitting(false);
+      return;
+    }
+
     const result = await signUp(email, password);
     if (!result.ok) {
       setFormError(result.message);
