@@ -9,7 +9,7 @@ the decisions, the gotchas and the next task all live here.
 `DONE` / `IN PROGRESS` / `PENDING`, add new gotchas, append to the change log — then commit it
 on the working branch. Nothing about the task state should live only in a chat.
 
-Last updated: 2026-11-30 · Record version: 2 · Branch `adarsh` @ `623f7b2` (+ this revision)
+Last updated: 2026-11-30 · Record version: 3 · Branch `adarsh` @ `ecd432a` (+ this revision)
 
 ---
 
@@ -273,6 +273,8 @@ scenario helper. Do not delete them until loyalty is wired.
 
 ## 8. Pending work, in order
 
+Feature backlog below; the launch checklist is §10.2 (production blockers).
+
 **8.1 Finish and verify client-side writes** *(highest priority — code exists, never exercised)*
 Click through, signed in as `owner.a@example.com`, and confirm each write lands and re-renders:
 1. Settings → change business profile / business type within category / social links → save.
@@ -338,9 +340,67 @@ Gotchas, in the order you will hit them:
 
 ---
 
-## 10. Change log of this record
+## 10. Production readiness (checked 2026-11-30)
+
+**Verdict: ready to demo/QA against the dev project; NOT ready for a production launch.**
+Checks run on 2026-11-30: `npx tsc -b --noEmit` → exit 0; `npm run build` → exit 0 (24 routes);
+Supabase security + performance advisors; RLS coverage query on the dev project.
+
+### 10.1 Green (verified, not assumed)
+
+| Check | Result |
+| --- | --- |
+| Typecheck | `npx tsc -b --noEmit` exit 0 |
+| Production build | `npm run build` exit 0, 24 routes (static + dynamic + proxy) |
+| RLS coverage | all 7 public tables have `relrowsecurity = true` and ≥1 SELECT policy each (`businesses` 2, `feedback` 2, `memberships` 4, `page_events` 1, `profiles` 2, `review_pages` 4, `scan_events` 1) |
+| Abuse limits in DB | `record_scan` 1/visitor/hour, `submit_feedback` 1/visitor/24h, `record_page_event` 1/30s — keyed on `visitor_hash`, no IP stored |
+| Plan limits | `location_limit` enforced by trigger, not by the UI |
+| Secrets | only the anon key is client-side; no `service_role` anywhere in the repo |
+
+### 10.2 Blockers that must be closed before production
+
+1. **No production Supabase project.** Only `fqohmyvhgolaacdczjhw` exists ("Adarsh",
+   `ap-northeast-1`, Postgres 17) and it is the **dev** project with seed data. Production needs its
+   own project, its own keys, and the migrations replayed there.
+2. **The dev seed is a real migration.** `20261128060943_seed_development_tenants.sql` inserts
+   `owner.a@example.com` / `owner.b@example.com` with password `DevPass123!`. It carries a warning
+   comment but **no guard**, so replaying the migration folder into production *would create those
+   logins*. Before the first production replay: remove it from the production chain (separate
+   folder/ignore list, or gate it on an environment flag), and verify no seed rows exist there.
+3. **`auth_leaked_password_protection` is disabled** (Supabase security advisor). Enable in
+   dashboard → Authentication → Providers. Manual; cannot be done by SQL.
+4. **Auth email and site URLs are unconfigured.** Signup verification and password reset use
+   Supabase's default SMTP; production needs a custom SMTP provider + sender domain, the Site URL,
+   and redirect allowlist entries for `/verify-email` and `/forgot-password`.
+5. **No deployment target.** `wrangler` and `@opennextjs/cloudflare` sit in `devDependencies`, but
+   there is no wrangler config, no deploy script, no CI, no hosting file. Decide Node host vs
+   Workers/OpenNext, then set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` there.
+6. **Client writes were never exercised** (§8.1). A release cannot rest on "it typechecks".
+7. **Docs are wrong for production.** There is no `.env.example`, and `README.md` still says
+   "Stage 1 frontend … no database, auth backend … data is stored in this browser only
+   (localStorage)". Rewrite the run/deploy/env sections (and fix or delete the `?demo=` section).
+8. **Billing and loyalty are incomplete by design.** No payment gateway is live:
+   `lib/billing/cashfree.ts` and `lib/billing/paddle.ts` exist but no route, webhook or server
+   action uses them, and there are no subscription/payment tables. Loyalty is coming-soon.
+9. **No observability.** No error tracking, structured logging, uptime check or alerting.
+10. **Backups / PITR and abuse alerting** on the production project are unconfirmed.
+
+### 10.3 Accepted or non-blocking (knowingly shipped)
+
+- **Advisor warnings for `SECURITY DEFINER` RPCs** (4 anon, 5 authenticated) are intentional:
+  they are the public guest-write API and the onboarding entry point. Re-review the grant list
+  whenever a function changes.
+- **5 unused indexes** (advisor, `INFO`): dev data is tiny; re-check after real traffic instead of
+  deleting them now.
+- **`lib/mock/*` and the `?demo=` switch still ship.** Decide before launch whether to gate the
+  demo scenarios behind `NODE_ENV !== "production"`.
+- **`SameSite=Lax` session cookie** inside a cross-site preview iframe: preview-only concern,
+  not an app defect.
+
+## 11. Change log of this record
 
 | Date | Change |
 | --- | --- |
 | 2026-11-30 | v1: `SUPABASE_STATUS.md` — done/pending summary (commit `623f7b2`). |
 | 2026-11-30 | v2: replaced by this record — full stage log, decisions, schema, screen matrix, evidence, ordered backlog, environment gotchas. |
+| 2026-11-30 | v3: §10 production readiness with today's verified checks (typecheck, build, RLS coverage, advisors) and the 10 launch blockers. |
