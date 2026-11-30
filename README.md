@@ -139,6 +139,41 @@ before any production project is created.
 
 Security model, test evidence and accepted risks: [SECURITY_REPORT.md](SECURITY_REPORT.md).
 
+## Deploy (Netlify)
+
+Production host is **Netlify, Free plan**: Netlify permits commercial use on Free, while Vercel
+Hobby restricts projects to non-commercial personal use. Deploys run from Git — connect the
+repository in Netlify, set the production branch to `adarsh`, and every push to it builds.
+
+`netlify.toml` carries the build settings, so the site needs no manual build configuration:
+
+| Setting | Value |
+|---|---|
+| Build command | `npm run build` |
+| Publish directory | `.next` |
+| Node | 22 |
+| Next.js runtime | `@netlify/plugin-nextjs`, installed automatically (not pinned) |
+
+Environment variables, in **Site configuration > Environment variables** for the production
+scope. Only the two Supabase values are required for the app to do anything; the rest are
+optional and listed in `env.example.txt`:
+
+```bash
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED=false
+```
+
+`npm run build` exits 0 with no environment variables at all, so an empty-env deploy builds — it
+just has no backend until the two Supabase values are set. Do not add
+`SUPABASE_SERVICE_ROLE_KEY` to the hosting environment: no app code reads it, and it bypasses
+RLS, so it is one more place a total-database key can leak.
+
+After the first deploy, put the site URL into the Supabase project's **Authentication > URL
+Configuration**: the Site URL, plus `https://<site>.netlify.app/auth/callback`,
+`/verify-email` and `/forgot-password` in the redirect allowlist, otherwise confirmation and
+reset emails link to the wrong host.
+
 ## Documentation
 
 - [PRD.md](PRD.md) — product requirements
@@ -155,6 +190,7 @@ Security model, test evidence and accepted risks: [SECURITY_REPORT.md](SECURITY_
 Not production-ready yet. Client writes are verified end to end and the dev seed is out of the
 migration chain; what is left is a separate production Supabase project and migration replay, the
 owner-only dashboard settings (leaked-password protection, SMTP with a verified sender domain,
-Site URL and redirect allowlist, Google provider), a hosting target, and observability/backups.
+Site URL and redirect allowlist, Google provider), creating the Netlify site and setting its two
+Supabase variables (see [Deploy](#deploy-netlify)), and observability/backups.
 The full list with status lives in [SUPABASE_MIGRATION_RECORD.md](SUPABASE_MIGRATION_RECORD.md)
 §10. `PROGRESS.md` predates the Supabase migration and describes the earlier mock-only frontend.

@@ -1,0 +1,18 @@
+# Netlify configuration for the Syehere Next.js app.
+#
+# Netlify installs its Next.js runtime (@netlify/plugin-nextjs, OpenNext based)
+# automatically for Next.js sites and recommends NOT pinning it, so there is no
+# [[plugins]] entry here: every build picks up the current adapter.
+#
+# The production branch (`adarsh`) is a dashboard setting, not a file setting:
+# Site configuration > Build & deploy > Continuous deployment > Branches and
+# deploy contexts.
+
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  # Next.js 16 needs Node 20.9+; Netlify's default image can lag behind that.
+  NODE_VERSION = "22"
+  NEXT_TELEMETRY_DISABLED = "1"

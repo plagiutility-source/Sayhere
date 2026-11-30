@@ -9,7 +9,7 @@ the decisions, the gotchas and the next task all live here.
 `DONE` / `IN PROGRESS` / `PENDING`, add new gotchas, append to the change log — then commit it
 on the working branch. Nothing about the task state should live only in a chat.
 
-Last updated: 2026-11-30 · Record version: 7 · Branch `adarsh` @ `07266a8` (+ this revision)
+Last updated: 2026-11-30 · Record version: 8 · Branch `adarsh` @ `61fdec4` (+ this revision)
 
 ---
 
@@ -461,9 +461,17 @@ Supabase security + performance advisors; RLS coverage query on the dev project.
 4. **Auth email and site URLs are unconfigured.** Signup verification and password reset use
    Supabase's default SMTP; production needs a custom SMTP provider + sender domain, the Site URL,
    and redirect allowlist entries for `/verify-email` and `/forgot-password`.
-5. **No deployment target.** `wrangler` and `@opennextjs/cloudflare` sit in `devDependencies`, but
-   there is no wrangler config, no deploy script, no CI, no hosting file. Decide Node host vs
-   Workers/OpenNext, then set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` there.
+5. **Host decided and configured; the Netlify site itself is not created.** Netlify Free is the
+   production host, because Netlify allows commercial use on Free while Vercel Hobby restricts
+   projects to non-commercial personal use. `netlify.toml` (added in v8) sets the build command
+   (`npm run build`), the publish directory (`.next`) and Node 22; the Next.js runtime
+   (`@netlify/plugin-nextjs`, OpenNext based) is installed by Netlify itself and deliberately not
+   pinned, and Netlify has announced Next.js 16 deploy support. Evidence: `npm run build` exits 0
+   both with `.env.local` present and with it moved away, so an empty-env deploy builds. Owner-side
+   remainder: create the site from this repository, set the production branch to `adarsh`, and set
+   `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_ANON_KEY` in the site's environment
+   variables. `wrangler` and `@opennextjs/cloudflare` stay in `devDependencies` as the later
+   Cloudflare path; no wrangler config or deploy script is committed for it.
 6. **Google sign-in is hidden but not available** (§8.9). The buttons render only with
    `NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED=true`, so there is no dead end, but because the provider is not
    configured, Google sign-in is not offered yet. Configure the provider before enabling the flag.
@@ -497,6 +505,7 @@ Supabase security + performance advisors; RLS coverage query on the dev project.
 | 2026-11-30 | v2: replaced by this record — full stage log, decisions, schema, screen matrix, evidence, ordered backlog, environment gotchas. |
 | 2026-11-30 | v3: §10 production readiness with today's verified checks (typecheck, build, RLS coverage, advisors) and the 10 launch blockers. |
 | 2026-11-30 | v4: Stage 8 — every client write exercised in the browser and confirmed in Postgres; Stage 9 findings (add-location unreachable, stale copy, Google provider disabled); README corrected. |
+| 2026-11-30 | v8: Netlify Free chosen as the production host and configured — `netlify.toml` (build, `.next`, Node 22), README "Deploy (Netlify)", `env.example.txt` host references, §10.2 item 5 rewritten. No app code changed. |
 | 2026-11-30 | v7: Free-plan leaked-password substitute shipped (`lib/supabase/password-check.ts`, wired into signup) and §10.2 item 3 rewritten; §8.11 records the incomplete reset flow. |
 | 2026-11-30 | v6: production-docs blocker closed — `README.md` routes/env/migration table/blockers corrected and §10.2 item 7 marked DONE. |
 | 2026-11-30 | v5: Stage 9 closed — location limits and copy follow `businesses.location_limit`; Settings logo copy corrected; Google button gated behind `NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED`; dev seed moved to `supabase/dev-seed/` so a production replay cannot create demo logins. |
