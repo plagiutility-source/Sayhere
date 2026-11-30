@@ -1,8 +1,12 @@
 # Syehere
 
-A review funnel and customer page for local businesses, with a loyalty card coming soon. This is
-the **Stage 1 frontend**: every screen works against browser mock data. There is no database, auth backend, AI
-provider or payment gateway yet.
+A review funnel and customer page for local businesses, with a loyalty card coming soon.
+
+The app runs on **Supabase** (Auth + Postgres with row-level security). Sign-up, sign-in, email
+verification, password reset, onboarding, the owner dashboard, feedback, analytics, settings,
+locations, the customer-page editor, the public review page and billing all read and write real
+data. Loyalty is still a coming-soon screen, and payments are not wired yet. Current stage-by-stage
+status, pending work and launch blockers: [SUPABASE_MIGRATION_RECORD.md](SUPABASE_MIGRATION_RECORD.md).
 
 Every business has one locked category — Restaurant & Café (`food`), Hotel (`hotel`) or Other
 business (`general`) — chosen once at sign-up.
@@ -11,7 +15,8 @@ business (`general`) — chosen once at sign-up.
 
 - Node.js 20 LTS (or newer)
 - npm (the repo uses `package-lock.json`; do not switch package managers)
-- No environment variables or accounts are needed to run the demo.
+- A Supabase project, with `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in a
+gitignored `.env.local` (see `env.example.txt`). The anon key is public by design; RLS protects the data.
 
 ## Run it
 
@@ -33,9 +38,9 @@ npm start
 
 ## Demo data
 
-Data is stored in this browser only (`localStorage`), one copy per `?demo=` scenario, so a
-refresh keeps your changes and another browser starts from the seed. Add `?demo=` to a
-dashboard URL:
+Dashboard data comes from Supabase now. The `?demo=` switch remains for the screens and states
+that still render stage-1 mock data (loyalty, plus the skeleton/error/long-name layout
+scenarios). Add `?demo=` to a dashboard URL:
 
 | Scenario | What it shows |
 |---|---|
@@ -92,10 +97,11 @@ have the SQLite CLI installed, you can check that it still parses with
 The backend is Supabase: Auth, Postgres and Storage. The migrations in
 `supabase/migrations/` are the source of truth and are already applied to the dev project.
 
-Wired to Supabase today: sign-up / sign-in / sign-out, email verification, password-reset email,
-route protection (`middleware.ts`), onboarding through `create_business()`, and the Dashboard,
-Feedback (including "mark as replied") and Analytics screens. Settings, Locations, Customer page
-and Billing still render `lib/mock/*` data and are the next screens to move.
+Wired to Supabase today: sign-up / sign-in / sign-out (including the Google button, once that
+provider is enabled in the project), email verification, password-reset email, route protection
+(`proxy.ts`), onboarding through `create_business()`, and the Dashboard, Feedback, Analytics,
+Settings, Locations, Customer page, Billing (read-only) and public `/r/[slug]` screens. Loyalty
+is intentionally still a coming-soon screen on mock data.
 
 ```bash
 # env (see env.example.txt)
@@ -112,6 +118,10 @@ SUPABASE_SERVICE_ROLE_KEY=   # server-only, never exposed
 | `20261128060943_seed_development_tenants` | **dev only** — two isolated tenants |
 | `20261128061320_add_backend_rpcs_storage_and_realtime` | guest RPCs, `business-assets` bucket + policies, `feedback` realtime |
 | `20261128061535_harden_helper_functions` | helpers moved to the private `app` schema, trigger grants revoked |
+| `20261128065356_grant_business_type_update` | allow `business_type` to change inside the locked category |
+| `20261128065842_extend_public_page_payload` | extra fields for the public review page |
+| `20261128070000_relax_category_confirmation_text` | loosen category confirmation text validation |
+| `20261128081805_align_seed_scan_cycle_window` | dev-only seed scan-window correction |
 
 **Authorization model:** a user is authorized by a row in `public.memberships` (`owner`, `admin`,
 `member`). RLS resolves it in the database; a client-supplied `business_id` is never trusted and
@@ -136,8 +146,13 @@ Security model, test evidence and accepted risks: [SECURITY_REPORT.md](SECURITY_
 - [security-and-reliability.md](security-and-reliability.md) — security, uploads, retention
 - [customer-page-ui-spec.md](customer-page-ui-spec.md) — editor and public-page wireframes
 - [AI_MENU_PHOTOS.md](AI_MENU_PHOTOS.md) — AI photo costs, batch import and launch gates
-- [PROGRESS.md](PROGRESS.md) — build tracker and session log
+- [SUPABASE_MIGRATION_RECORD.md](SUPABASE_MIGRATION_RECORD.md) — migration status, stage log, pending work, launch blockers
+- [AGENTS.md](AGENTS.md) — agent-facing rules and where to start
+- [PROGRESS.md](PROGRESS.md) — older build tracker and session log (pre-Supabase)
 - [env.example.txt](env.example.txt) — variables needed only for later stages
 
-Nothing here is production-ready: payments, email, auth, storage and AI calls are all mock
-or not built. See `PROGRESS.md` for the Stage 2 next step.
+Not production-ready yet. The remaining launch blockers — a separate production Supabase project,
+excluding the dev seed migration, SMTP and site URLs, leaked-password protection, enabling the
+Google provider or hiding its button, a hosting target, and end-to-end verification — are listed
+in [SUPABASE_MIGRATION_RECORD.md](SUPABASE_MIGRATION_RECORD.md) §10. `PROGRESS.md` predates the
+Supabase migration and describes the earlier mock-only frontend.

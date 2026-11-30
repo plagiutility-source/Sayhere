@@ -9,7 +9,7 @@ the decisions, the gotchas and the next task all live here.
 `DONE` / `IN PROGRESS` / `PENDING`, add new gotchas, append to the change log — then commit it
 on the working branch. Nothing about the task state should live only in a chat.
 
-Last updated: 2026-11-30 · Record version: 3 · Branch `adarsh` @ `ecd432a` (+ this revision)
+Last updated: 2026-11-30 · Record version: 4 · Branch `adarsh` @ `3971447` (+ this revision)
 
 ---
 
@@ -202,7 +202,29 @@ the menu-item / AI-photo limit rows.
 ### Stage 7 — Record-keeping `DONE` — `623f7b2`
 `SUPABASE_STATUS.md` created (superseded by this file), committed and pushed.
 
-### Stage 8 — Finish client writes, loyalty, billing `PENDING` → see §8.
+### Stage 8 — Client writes exercised end to end `DONE` (no schema change)
+Signed in through the browser at the preview origin and clicked the real forms. Every write was
+confirmed by reading the row back with `execute_sql`, not by trusting the UI:
+
+| Write | How it was exercised | Result |
+| --- | --- | --- |
+| `saveBusinessSettings` | Settings → Tagline edited → **Save changes** | `PATCH /rest/v1/businesses?id=eq.…` → 204; `tagline` + `updated_at` changed in Postgres; page re-rendered |
+| `saveLocationReviewLink` | Locations → Google review link edited → **Regenerate** | link updated in place, `slug` stayed `aroma1` (QR is safe) |
+| `saveCustomerPage` | Customer page → Wi-Fi activated + SSID `Aroma-Guest`, thank-you text → **Save changes** | `page_config_version` 1 → 2, real `PageConfig` JSON written; `/r/aroma1` then showed the new tagline and the Wi-Fi button |
+| `saveBusinessSocialLinks` | Customer page → Instagram activated + URL → **Save changes** | `businesses.social_links = {"instagram":{"on":true,"url":"https://instagram.com/cafearoma"}}` |
+| `createLocation` | **Cannot be reached from the UI** — every plan in `lib/mock/plans.ts` allows exactly 1 location, so the button is permanently disabled. Verified the DB path instead: an `authenticated` insert as `owner.a` succeeded when the limit allowed it, was rejected with `42501` (RLS) for another tenant's business, and with `23514 location_limit_reached` at the limit. |
+
+Seed data touched by the test was restored (`tagline`, `google_review_url`); the real
+`PageConfig` and `social_links` written by the test were kept deliberately.
+
+### Stage 9 — Findings from the read-through `OPEN` (see §8.7–§8.9)
+- Add-location is unreachable with the current plan catalogue (all plans: 1 location).
+- Two stale stage-1 strings still ship: `locations-content.tsx` hardcodes "Your plan includes 1
+  location", and Settings says "Nothing is uploaded in this demo" next to the logo uploader.
+- Google sign-in is wired in code but the provider is disabled in the project (`400 … provider is
+  not enabled`), so the button on `/login` and `/signup` is a dead end.
+- `README.md` still described the mock-only frontend; it has been corrected and now points at this
+  record for status and launch blockers.
 
 ---
 
@@ -243,9 +265,9 @@ the menu-item / AI-photo limit rows.
 | `/dashboard` | real: businesses, review_pages, scan_events, feedback | **live** (still imports `lib/mock/demo` only for the `?demo=` scenario switch — not data) |
 | `/dashboard/feedback` | `feedback` | **live** |
 | `/dashboard/analytics` | `scan_events`, `page_events` | **live** |
-| `/dashboard/settings` | `businesses` | **live**, save path unverified (§8.1) |
-| `/dashboard/locations` | `review_pages` | **live**, add/regenerate unverified (§8.1) |
-| `/dashboard/customer-page` | `review_pages.page_config` | **live**, save path unverified (§8.1) |
+| `/dashboard/settings` | `businesses` | **live**, save verified (Stage 8) |
+| `/dashboard/locations` | `review_pages` | **live**, regenerate verified; **add is unreachable** — all plans allow 1 location (§8.7) |
+| `/dashboard/customer-page` | `review_pages.page_config` + `businesses.social_links` | **live**, save verified (Stage 8) |
 | `/dashboard/billing` | `businesses` plan + usage counts | **read-only** — no subscription/payment tables |
 | `/dashboard/loyalty` | `LoyaltyComingSoon` on mocks | **intentionally not wired** — no loyalty tables |
 | `/r/[slug]` | `get_public_page` + `record_scan` | **live** |
@@ -266,8 +288,14 @@ scenario helper. Do not delete them until loyalty is wired.
 - `/r/aroma1` → 200 with the RPC payload.
 - Dev server: `/` 200, `/login` 200, `/dashboard` 307 when signed out, dev chunks 200 with no
   "Blocked cross-origin" warnings.
-- **Not** verified: any client write clicked through the UI; loyalty; billing mutations;
-  `auth_leaked_password_protection`.
+- Client writes clicked through the browser UI and read back with SQL (Stage 8, table above).
+- Cross-tenant write isolation: `authenticated` insert into another tenant's `review_pages` →
+  `42501 new row violates row-level security policy`.
+- Location-limit trigger: own-tenant insert past the plan limit → `23514 location_limit_reached`.
+- Google provider: `GET /auth/v1/authorize?provider=google` → `400 … provider is not enabled`.
+- `/` renders the saved tagline and the Wi-Fi button after the editor save (public RPC path).
+- **Not** verified: loyalty; billing mutations; `auth_leaked_password_protection`;
+  `createLocation` through the UI (unreachable, see §8.7).
 
 ---
 
@@ -275,13 +303,8 @@ scenario helper. Do not delete them until loyalty is wired.
 
 Feature backlog below; the launch checklist is §10.2 (production blockers).
 
-**8.1 Finish and verify client-side writes** *(highest priority — code exists, never exercised)*
-Click through, signed in as `owner.a@example.com`, and confirm each write lands and re-renders:
-1. Settings → change business profile / business type within category / social links → save.
-2. Locations → add a location (plan limit respected) → regenerate review link.
-3. Customer page → edit content → save → reload `/r/aroma1` and see the change.
-Acceptance: row changed in Postgres (`execute_sql` before/after), no client error, no RLS
-`42501`, page reflects the new value after reload. Fix anything that fails; do not weaken policy.
+**8.1 Client-side writes** — `DONE` in Stage 8, except `createLocation`, which is unreachable
+from the UI (§8.7). Re-run the table in Stage 8 after any change to `lib/supabase/writes.ts`.
 
 **8.2 Loyalty** — build the loyalty schema (see `LOYALTY_FEATURE.md`), then replace
 `LoyaltyComingSoon` with the real screen. Keep the same loader/writes seam.
@@ -292,8 +315,28 @@ then upgrade/cancel writes; billing stays read-only until then.
 **8.4 Manual dashboard toggle** — enable `auth_leaked_password_protection` in Supabase
 dashboard → Authentication → Providers (cannot be done via SQL; needs the project owner).
 
-**8.5 Dev seed `page_config`** — replace the placeholder shape with real `PageConfig` JSON so the
-normalizer's fallback path stops being exercised by the seed.
+**8.5 Dev seed `page_config`** — `DONE` for the live dev row: it now holds a real `PageConfig`
+(version 3, written through the editor). The seed *migration* still inserts the placeholder shape;
+new environments will start from the placeholder and the normalizer handles it, or replay this fix
+by editing the page once. Editing an already-applied migration is not allowed, so leave the file
+alone.
+
+**8.7 Add-location is unreachable** — `lib/mock/plans.ts` gives both Free and Starter
+`locations: 1`, and `locations-content.tsx` derives `atLimit` from that catalogue, so the button is
+always disabled and `createLocation` is dead code from the product's point of view. Decide: raise
+the Starter limit (and mirror it in `businesses.location_limit`, which the DB trigger enforces), or
+remove the control until a plan allows it. This is a product decision, not a code bug.
+
+**8.8 Stale stage-1 copy** — `locations-content.tsx` hardcodes "Your plan includes 1 location" in
+the title and the at-limit paragraph even though the plan catalogue is the source of truth; Settings
+shows "Nothing is uploaded in this demo" beside the logo uploader. Both are wrong once uploads move
+off the mock, and the location text is wrong for any plan with more than one location.
+
+**8.9 Google sign-in** — `components/google-button.tsx` calls `signInWithOAuth({ provider:
+"google" })` and `app/auth/callback/route.ts` exists, but the project has no Google provider
+configured (`/auth/v1/authorize?provider=google` → `provider is not enabled`). Enable it in the
+Supabase dashboard with a Google client id/secret and allow the app origin in the redirect
+allowlist, or hide the button until then.
 
 **8.6 Optional hardening** — add integration tests for the RPCs (`record_scan`,
 `submit_feedback`, `create_business`) since those are the anon-facing write paths.
@@ -356,6 +399,8 @@ Supabase security + performance advisors; RLS coverage query on the dev project.
 | Abuse limits in DB | `record_scan` 1/visitor/hour, `submit_feedback` 1/visitor/24h, `record_page_event` 1/30s — keyed on `visitor_hash`, no IP stored |
 | Plan limits | `location_limit` enforced by trigger, not by the UI |
 | Secrets | only the anon key is client-side; no `service_role` anywhere in the repo |
+| Client writes (UI) | settings, review link, customer page and social links all saved through the browser and read back from Postgres (Stage 8). `createLocation` unreachable by plan design (§8.7) |
+| Docs | `README.md` corrected (it still described the mock-only frontend) and now links this record |
 
 ### 10.2 Blockers that must be closed before production
 
@@ -375,7 +420,8 @@ Supabase security + performance advisors; RLS coverage query on the dev project.
 5. **No deployment target.** `wrangler` and `@opennextjs/cloudflare` sit in `devDependencies`, but
    there is no wrangler config, no deploy script, no CI, no hosting file. Decide Node host vs
    Workers/OpenNext, then set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` there.
-6. **Client writes were never exercised** (§8.1). A release cannot rest on "it typechecks".
+6. **Google sign-in is wired but disabled** (§8.9). The buttons on `/login` and `/signup` fail
+   with `provider is not enabled`. Enable the provider or hide the button before launch.
 7. **Docs are wrong for production.** There is no `.env.example`, and `README.md` still says
    "Stage 1 frontend … no database, auth backend … data is stored in this browser only
    (localStorage)". Rewrite the run/deploy/env sections (and fix or delete the `?demo=` section).
@@ -404,3 +450,4 @@ Supabase security + performance advisors; RLS coverage query on the dev project.
 | 2026-11-30 | v1: `SUPABASE_STATUS.md` — done/pending summary (commit `623f7b2`). |
 | 2026-11-30 | v2: replaced by this record — full stage log, decisions, schema, screen matrix, evidence, ordered backlog, environment gotchas. |
 | 2026-11-30 | v3: §10 production readiness with today's verified checks (typecheck, build, RLS coverage, advisors) and the 10 launch blockers. |
+| 2026-11-30 | v4: Stage 8 — every client write exercised in the browser and confirmed in Postgres; Stage 9 findings (add-location unreachable, stale copy, Google provider disabled); README corrected. |
