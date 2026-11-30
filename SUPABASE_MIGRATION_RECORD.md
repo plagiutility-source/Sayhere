@@ -9,7 +9,7 @@ the decisions, the gotchas and the next task all live here.
 `DONE` / `IN PROGRESS` / `PENDING`, add new gotchas, append to the change log — then commit it
 on the working branch. Nothing about the task state should live only in a chat.
 
-Last updated: 2026-11-30 · Record version: 8 · Branch `adarsh` @ `61fdec4` (+ this revision)
+Last updated: 2026-11-30 · Record version: 9 · Branch `adarsh` @ `3370f50` (+ this revision)
 
 ---
 
@@ -367,15 +367,20 @@ signup form blocks a known-breached password with `PASSWORD_BREACHED_MESSAGE`. F
 4 s timeout. `npx tsc -b --noEmit` exit 0; the range lookup was exercised from Node against the
 live API (`password` and `123456` → breached, a random 26-character password → safe).
 
-**8.11 Password-reset entry point** — `PENDING`, a real launch gap. Changing a password is
-possible once signed in (Settings → Security, `supabase.auth.updateUser({ password })`, verified
-in Stage 8), so the reset link does create a usable session. But `requestPasswordReset` redirects
-to `/login`, and `/login` renders the normal sign-in form asking for the *current* password, so a
-user who genuinely forgot it is dropped on a screen that cannot help them - they have to notice
-they are already signed in and find Settings. Fix: a `/reset-password` page that detects the
-recovery session, asks for the new password (with `checkPasswordBreached`), and routes to
-`/dashboard`; add that path to the Supabase redirect allowlist. One more gap: the reset *email* still uses Supabase's default sender until custom SMTP is
-configured (§10.2 item 4).
+**8.11 Password-reset entry point** — `DONE` (v9). `requestPasswordReset` now sends the email to
+`<origin>/auth/callback?next=/reset-password`, so the existing callback exchanges the one-time
+PKCE code for a recovery session and lands on `app/(auth)/reset-password/page.tsx`. That page
+confirms the session with `auth.getUser()` before showing anything: no session means the link
+expired, was already used, or was opened in another browser, and it offers a fresh link instead
+of a form that cannot work. The form asks for the new password twice (8+ characters, matched),
+runs the same `checkPasswordBreached` HIBP check as signup and Settings, calls
+`auth.updateUser({ password })`, revokes other sessions (`signOut({ scope: "others" })`) and
+routes to `/dashboard`. Unlike Settings, it does not ask for the current password — the recovery
+session is the proof of ownership, and a user who forgot the password cannot supply it.
+Evidence: `npx tsc -b --noEmit` exits 0; `npm run build` exits 0 and lists `○ /reset-password`.
+Not exercised end to end: no real inbox in the sandbox, so the emailed link click itself was not
+observed. Remaining limitation: the reset email still uses Supabase's default sender until custom
+SMTP is configured (§10.2 item 4).
 
 ---
 
@@ -471,8 +476,10 @@ Supabase security + performance advisors; RLS coverage query on the dev project.
    it only guards the signup form — Supabase would still accept a breached password set another
    way. Upgrade to Pro and enable the toggle for the authoritative control.
 4. **Auth email and site URLs are unconfigured.** Signup verification and password reset use
-   Supabase's default SMTP; production needs a custom SMTP provider + sender domain, the Site URL,
-   and redirect allowlist entries for `/verify-email` and `/forgot-password`.
+   Supabase's default SMTP, which is rate-limited and not intended for production traffic;
+   production needs a custom SMTP provider + sender domain. The project also needs the Site URL and
+   redirect allowlist entries for `/auth/callback` (used by Google sign-in *and* password reset),
+   `/verify-email`, `/forgot-password` and `/reset-password`.
 5. **Host decided and configured; the Netlify site itself is not created.** Netlify Free is the
    production host, because Netlify allows commercial use on Free while Vercel Hobby restricts
    projects to non-commercial personal use. `netlify.toml` (added in v8) sets the build command
@@ -517,6 +524,7 @@ Supabase security + performance advisors; RLS coverage query on the dev project.
 
 | Date | Change |
 | --- | --- |
+| 2026-11-30 | v9: password reset completed end to end — the reset email now routes through `/auth/callback?next=/reset-password`, new `app/(auth)/reset-password/page.tsx` (recovery-session check, matched password fields, HIBP check, other sessions revoked, `/dashboard`); §8.11 marked DONE, §10.2 item 4 and README URL-allowlist steps updated. |
 | 2026-11-30 | v1: `SUPABASE_STATUS.md` — done/pending summary (commit `623f7b2`). |
 | 2026-11-30 | v2: replaced by this record — full stage log, decisions, schema, screen matrix, evidence, ordered backlog, environment gotchas. |
 | 2026-11-30 | v3: §10 production readiness with today's verified checks (typecheck, build, RLS coverage, advisors) and the 10 launch blockers. |

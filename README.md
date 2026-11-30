@@ -72,7 +72,8 @@ A happy customer reviews on Google, and the page editor can add up to six more r
 
 ## Routes
 
-- `/login`, `/signup`, `/verify-email`, `/forgot-password` — Supabase Auth
+- `/login`, `/signup`, `/verify-email`, `/forgot-password`, `/reset-password` — Supabase Auth
+  (`/reset-password` is where the emailed reset link lands, via `/auth/callback`)
 - `/onboarding` — creates the business, the owner membership and the first page in one transaction
 - `/dashboard`, `/dashboard/feedback`, `/dashboard/analytics`, `/dashboard/locations`, `/dashboard/settings`
 - `/dashboard/customer-page` — public-page editor (whole-menu upload; AI photos are still a mock)
@@ -154,8 +155,8 @@ repository in Netlify, set the production branch to `adarsh`, and every push to 
    `NEXT_PUBLIC_SUPABASE_ANON_KEY` (Supabase → Project Settings → API), scope *All* / *Production*,
    then trigger a deploy.
 5. Supabase → **Authentication → URL Configuration**: set the Site URL to the Netlify URL and add
-   `https://<site>.netlify.app/auth/callback`, `/verify-email`, `/forgot-password` to the redirect
-   allowlist.
+   `https://<site>.netlify.app/auth/callback`, `/verify-email`, `/forgot-password`, `/reset-password`
+   to the redirect allowlist.
 
 `netlify.toml` carries the build settings, so the site needs no manual build configuration:
 
@@ -183,8 +184,9 @@ RLS, so it is one more place a total-database key can leak.
 
 After the first deploy, put the site URL into the Supabase project's **Authentication > URL
 Configuration**: the Site URL, plus `https://<site>.netlify.app/auth/callback`,
-`/verify-email` and `/forgot-password` in the redirect allowlist, otherwise confirmation and
-reset emails link to the wrong host.
+`/verify-email`, `/forgot-password` and `/reset-password` in the redirect allowlist, otherwise
+confirmation and reset emails link to the wrong host. Reset links point at
+`/auth/callback?next=/reset-password`, so the `/auth/callback` entry is the one that matters.
 
 ## Documentation
 

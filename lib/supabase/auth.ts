@@ -62,8 +62,10 @@ export async function signUp(email: string, password: string): Promise<SignUpRes
 /** Always resolves the same way, whether or not the address is registered. */
 export async function requestPasswordReset(email: string): Promise<void> {
   const supabase = createClient();
+  // Through /auth/callback so the one-time code is exchanged for a recovery
+  // session server-side, then on to the page that sets the new password.
   await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
-    redirectTo: `${window.location.origin}/login`,
+    redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
   });
 }
 
