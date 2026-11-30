@@ -72,11 +72,13 @@ A happy customer reviews on Google, and the page editor can add up to six more r
 
 ## Routes
 
-- `/customer-page` — public-page editor, including whole-menu upload and AI photo mock
-- `/loyalty` — coming-soon panel; the stamp card, rewards, staff and members screens ship after launch
-- `/billing` — Syehere subscription (mock checkout and cancellation)
-- `/r/[slug]` — public review/customer page (try `/r/cafe01`)
-- `/dashboard`, `/feedback`, `/analytics`, `/locations`, `/settings`
+- `/login`, `/signup`, `/verify-email`, `/forgot-password` — Supabase Auth
+- `/onboarding` — creates the business, the owner membership and the first page in one transaction
+- `/dashboard`, `/dashboard/feedback`, `/dashboard/analytics`, `/dashboard/locations`, `/dashboard/settings`
+- `/dashboard/customer-page` — public-page editor (whole-menu upload; AI photos are still a mock)
+- `/dashboard/billing` — plan and usage, read-only until subscription/payment tables exist
+- `/dashboard/loyalty` — coming-soon panel; ships after loyalty tables exist
+- `/r/[slug]` — public review/customer page (dev seed: `/r/aroma1`, `/r/blulag`)
 
 ## Checks
 
@@ -88,9 +90,8 @@ npx tsx scripts/loyalty-rules-check.ts
 ```
 
 The scripts print `N passed` / `N checks passed` and exit non-zero on failure.
-`schema.sql` is the **target** Turso schema for Stage 2; the preview does not read it. If you
-have the SQLite CLI installed, you can check that it still parses with
-`sqlite3 :memory: < schema.sql`.
+`schema.sql` is the retired Turso/SQLite target and nothing reads it; the live schema is
+`supabase/migrations/`.
 
 ## Supabase backend
 
@@ -107,7 +108,7 @@ is intentionally still a coming-soon screen on mock data.
 # env (see env.example.txt)
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
-SUPABASE_SERVICE_ROLE_KEY=   # server-only, never exposed
+NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED=false   # true only once the Google provider exists
 ```
 
 | Migration | What it does |
@@ -115,7 +116,7 @@ SUPABASE_SERVICE_ROLE_KEY=   # server-only, never exposed
 | `20261128060704_create_profiles_table_and_auth_triggers` | `profiles` mirror, signup/email-change triggers, own-row RLS |
 | `20261128060909_create_core_tenant_tables` | 6 tenant tables, constraints, category lock, location-limit trigger |
 | `20261128060926_add_tenant_isolation_helpers_and_rls` | RLS policies + column grants for every table |
-| `20261128060943_seed_development_tenants` | **dev only** — two isolated tenants |
+| `20261128060943_seed_development_tenants` | moved out of the chain to `supabase/dev-seed/` — a production replay must not create demo logins |
 | `20261128061320_add_backend_rpcs_storage_and_realtime` | guest RPCs, `business-assets` bucket + policies, `feedback` realtime |
 | `20261128061535_harden_helper_functions` | helpers moved to the private `app` schema, trigger grants revoked |
 | `20261128065356_grant_business_type_update` | allow `business_type` to change inside the locked category |
@@ -151,8 +152,9 @@ Security model, test evidence and accepted risks: [SECURITY_REPORT.md](SECURITY_
 - [PROGRESS.md](PROGRESS.md) — older build tracker and session log (pre-Supabase)
 - [env.example.txt](env.example.txt) — variables needed only for later stages
 
-Not production-ready yet. The remaining launch blockers — a separate production Supabase project,
-excluding the dev seed migration, SMTP and site URLs, leaked-password protection, enabling the
-Google provider or hiding its button, a hosting target, and end-to-end verification — are listed
-in [SUPABASE_MIGRATION_RECORD.md](SUPABASE_MIGRATION_RECORD.md) §10. `PROGRESS.md` predates the
-Supabase migration and describes the earlier mock-only frontend.
+Not production-ready yet. Client writes are verified end to end and the dev seed is out of the
+migration chain; what is left is a separate production Supabase project and migration replay, the
+owner-only dashboard settings (leaked-password protection, SMTP with a verified sender domain,
+Site URL and redirect allowlist, Google provider), a hosting target, and observability/backups.
+The full list with status lives in [SUPABASE_MIGRATION_RECORD.md](SUPABASE_MIGRATION_RECORD.md)
+§10. `PROGRESS.md` predates the Supabase migration and describes the earlier mock-only frontend.

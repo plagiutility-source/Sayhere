@@ -9,7 +9,7 @@ the decisions, the gotchas and the next task all live here.
 `DONE` / `IN PROGRESS` / `PENDING`, add new gotchas, append to the change log — then commit it
 on the working branch. Nothing about the task state should live only in a chat.
 
-Last updated: 2026-11-30 · Record version: 5 · Branch `adarsh` @ `b2c09d1` (+ this revision)
+Last updated: 2026-11-30 · Record version: 6 · Branch `adarsh` @ `5e78c7f` (+ this revision)
 
 ---
 
@@ -444,9 +444,10 @@ Supabase security + performance advisors; RLS coverage query on the dev project.
 6. **Google sign-in is hidden but not available** (§8.9). The buttons render only with
    `NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED=true`, so there is no dead end, but because the provider is not
    configured, Google sign-in is not offered yet. Configure the provider before enabling the flag.
-7. **Docs are wrong for production.** There is no `.env.example`, and `README.md` still says
-   "Stage 1 frontend … no database, auth backend … data is stored in this browser only
-   (localStorage)". Rewrite the run/deploy/env sections (and fix or delete the `?demo=` section).
+7. **Docs** — `DONE`. `README.md` was corrected in Stage 9 and again in the v6 pass: routes now
+   match the app, the env block lists only the anon key plus the Google flag (no `service_role`),
+   the migration table records the seed move, and the launch-blocker paragraph matches §10.2.
+   `env.example.txt` is the env template. Only the `?demo=` gating decision remains (§10.3).
 8. **Billing and loyalty are incomplete by design.** No payment gateway is live:
    `lib/billing/cashfree.ts` and `lib/billing/paddle.ts` exist but no route, webhook or server
    action uses them, and there are no subscription/payment tables. Loyalty is coming-soon.
@@ -473,4 +474,5 @@ Supabase security + performance advisors; RLS coverage query on the dev project.
 | 2026-11-30 | v2: replaced by this record — full stage log, decisions, schema, screen matrix, evidence, ordered backlog, environment gotchas. |
 | 2026-11-30 | v3: §10 production readiness with today's verified checks (typecheck, build, RLS coverage, advisors) and the 10 launch blockers. |
 | 2026-11-30 | v4: Stage 8 — every client write exercised in the browser and confirmed in Postgres; Stage 9 findings (add-location unreachable, stale copy, Google provider disabled); README corrected. |
+| 2026-11-30 | v6: production-docs blocker closed — `README.md` routes/env/migration table/blockers corrected and §10.2 item 7 marked DONE. |
 | 2026-11-30 | v5: Stage 9 closed — location limits and copy follow `businesses.location_limit`; Settings logo copy corrected; Google button gated behind `NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED`; dev seed moved to `supabase/dev-seed/` so a production replay cannot create demo logins. |
