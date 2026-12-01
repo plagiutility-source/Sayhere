@@ -9,7 +9,7 @@ the decisions, the gotchas and the next task all live here.
 `DONE` / `IN PROGRESS` / `PENDING`, add new gotchas, append to the change log — then commit it
 on the working branch. Nothing about the task state should live only in a chat.
 
-Last updated: 2026-11-30 · Record version: 9 · Branch `adarsh` @ `3370f50` (+ this revision)
+Last updated: 2026-12-01 · Record version: 10 · Branch `adarsh` @ `e2794f8` (+ this revision)
 
 ---
 
@@ -431,7 +431,9 @@ Gotchas, in the order you will hit them:
 
 **Verdict: ready to demo/QA against the dev project; NOT ready for a production launch.**
 Checks run on 2026-11-30: `npx tsc -b --noEmit` → exit 0; `npm run build` → exit 0 (24 routes);
-Supabase security + performance advisors; RLS coverage query on the dev project.
+Supabase security + performance advisors; RLS coverage query on the dev project. The typecheck and
+build were repeated on 2026-12-01 after the security-header work, together with the header and
+dependency rows below.
 
 ### 10.1 Green (verified, not assumed)
 
@@ -439,6 +441,8 @@ Supabase security + performance advisors; RLS coverage query on the dev project.
 | --- | --- |
 | Typecheck | `npx tsc -b --noEmit` exit 0 |
 | Production build | `npm run build` exit 0, 24 routes (static + dynamic + proxy) |
+| Security headers | 2026-12-01, production build served by `next start` + `curl -I`: `/` 200 and `/login` 200 carry `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` and, in production, `X-Frame-Options: DENY` + `Strict-Transport-Security`; no `X-Powered-By`. `/r/[slug]` and `/dashboard` answered 500 in this workspace because it has no `.env.local` (no Supabase env), not because of a header; the 307 checks above still stand on the dev keys |
+| Dependencies | 2026-12-01 `npm audit --omit=dev --audit-level=high` exit 0 — `found 0 vulnerabilities` |
 | RLS coverage | all 7 public tables have `relrowsecurity = true` and ≥1 SELECT policy each (`businesses` 2, `feedback` 2, `memberships` 4, `page_events` 1, `profiles` 2, `review_pages` 4, `scan_events` 1) |
 | Abuse limits in DB | `record_scan` 1/visitor/hour, `submit_feedback` 1/visitor/24h, `record_page_event` 1/30s — keyed on `visitor_hash`, no IP stored |
 | Plan limits | `location_limit` enforced by trigger, not by the UI |
@@ -524,6 +528,7 @@ Supabase security + performance advisors; RLS coverage query on the dev project.
 
 | Date | Change |
 | --- | --- |
+| 2026-12-01 | v10: security headers shipped (`security-and-reliability.md` §5) — `next.config.ts` now has `headers()` setting an enforced CSP (Supabase https/wss and Turnstile allow-listed, `object-src`/`frame-ancestors` locked, no `unsafe-eval` in production), `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`; `X-Frame-Options: DENY` and HSTS in production only so local preview iframes still work. `productionBrowserSourceMaps` pinned off, `lib/supabase/server.ts` comment corrected (the session cookie is deliberately not httpOnly), §10.1 gained the `curl -I` and `npm audit` evidence. |
 | 2026-11-30 | v9: password reset completed end to end — the reset email now routes through `/auth/callback?next=/reset-password`, new `app/(auth)/reset-password/page.tsx` (recovery-session check, matched password fields, HIBP check, other sessions revoked, `/dashboard`); §8.11 marked DONE, §10.2 item 4 and README URL-allowlist steps updated. |
 | 2026-11-30 | v1: `SUPABASE_STATUS.md` — done/pending summary (commit `623f7b2`). |
 | 2026-11-30 | v2: replaced by this record — full stage log, decisions, schema, screen matrix, evidence, ordered backlog, environment gotchas. |

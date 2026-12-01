@@ -5,8 +5,11 @@ import type { Database } from "./database.types";
 
 /**
  * Server client for Server Components, Server Actions and Route Handlers.
- * Sessions live in httpOnly cookies; RLS policies still run as the signed-in
- * user, so this client has no more access than the browser one.
+ * The session cookie is not httpOnly: @supabase/ssr also refreshes it from the
+ * browser client, so it has to stay readable there. It is `Secure` and
+ * `SameSite=Lax` in production, and the cookie only ever holds an anon-key
+ * session — RLS still runs as the signed-in user, so this client has no more
+ * access than the browser one.
  */
 export async function createClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
