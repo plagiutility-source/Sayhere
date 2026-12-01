@@ -158,6 +158,8 @@ export function CustomerPage(props: CustomerPageProps) {
   );
   // "Write it for me" answers, shared by the questions and review screens.
   const [reviewAnswers, setReviewAnswers] = useState<ReviewAnswers>({});
+  // Which thumb opened the chooser: it becomes the feedback row's sentiment.
+  const [rating, setRating] = useState<"up" | "down" | null>(null);
 
   const socials = shownSocialIcons(effectiveBusiness.social_links);
   const thankYou = clampText(
@@ -251,8 +253,14 @@ export function CustomerPage(props: CustomerPageProps) {
             onOpenHours={() => setScreen("hours")}
             onOpenPay={() => setScreen("pay")}
             onOpenLoyalty={() => setScreen("loyalty")}
-            onThumbsUp={() => setScreen("choice")}
-            onThumbsDown={() => setScreen("choice")}
+            onThumbsUp={() => {
+              setRating("up");
+              setScreen("choice");
+            }}
+            onThumbsDown={() => {
+              setRating("down");
+              setScreen("choice");
+            }}
           />
         ) : screen === "choice" ? (
           <ChoiceScreen
@@ -301,6 +309,8 @@ export function CustomerPage(props: CustomerPageProps) {
           />
         ) : screen === "feedback" ? (
           <FeedbackScreen
+            slug={slug}
+            sentiment={rating === "up" ? "positive" : "negative"}
             theme={theme}
             onSuccess={() => setScreen("thanks")}
             onBack={() => setScreen("choice")}

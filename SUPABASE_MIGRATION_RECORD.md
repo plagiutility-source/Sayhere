@@ -9,7 +9,7 @@ the decisions, the gotchas and the next task all live here.
 `DONE` / `IN PROGRESS` / `PENDING`, add new gotchas, append to the change log — then commit it
 on the working branch. Nothing about the task state should live only in a chat.
 
-Last updated: 2026-12-01 · Record version: 10 · Branch `adarsh` @ `e2794f8` (+ this revision)
+Last updated: 2026-12-01 · Record version: 11 · Branch `adarsh` @ `48680de` (+ this revision)
 
 ---
 
@@ -443,6 +443,8 @@ dependency rows below.
 | Production build | `npm run build` exit 0, 24 routes (static + dynamic + proxy) |
 | Security headers | 2026-12-01, production build served by `next start` + `curl -I`: `/` 200 and `/login` 200 carry `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` and, in production, `X-Frame-Options: DENY` + `Strict-Transport-Security`; no `X-Powered-By`. `/r/[slug]` and `/dashboard` answered 500 in this workspace because it has no `.env.local` (no Supabase env), not because of a header; the 307 checks above still stand on the dev keys |
 | Dependencies | 2026-12-01 `npm audit --omit=dev --audit-level=high` exit 0 — `found 0 vulnerabilities` |
+| Guest feedback write path | 2026-12-01, production build served by `next start` + `curl -X POST /api/feedback`: with no Supabase env in this workspace → `503 {"ok":false,"code":"generic"}`; honeypot filled → `200 {"ok":true}` storing nothing; blank message → `400`; 6th POST from one IP within an hour → `429` (the 5/hour limit is enforced). The row is written by the `submit_feedback` guest RPC (anon-executable, `security definer`, validates slug/sentiment/length/email and applies its own 5-per-24 h per `visitor_hash`). Not exercised against Postgres: this workspace has no `.env.local` |
+| AI review text | 2026-12-01, `POST /api/review-text` with no AI keys → `200 {"text":"Lovely spot…","usedFallback":true,"source":"template"}` (the §8 template, so the customer never sees an error); malformed slug → `400 {"error":"invalid_slug"}`. The Groq → Gemini path itself is unexercised: no `GROQ_API_KEY`/`GOOGLE_API_KEY` here |
 | RLS coverage | all 7 public tables have `relrowsecurity = true` and ≥1 SELECT policy each (`businesses` 2, `feedback` 2, `memberships` 4, `page_events` 1, `profiles` 2, `review_pages` 4, `scan_events` 1) |
 | Abuse limits in DB | `record_scan` 1/visitor/hour, `submit_feedback` 1/visitor/24h, `record_page_event` 1/30s — keyed on `visitor_hash`, no IP stored |
 | Plan limits | `location_limit` enforced by trigger, not by the UI |
@@ -523,11 +525,22 @@ dependency rows below.
   demo scenarios behind `NODE_ENV !== "production"`.
 - **`SameSite=Lax` session cookie** inside a cross-site preview iframe: preview-only concern,
   not an app defect.
+- **Rate limiting is in-process unless Upstash is configured.** `lib/rate-limit.ts` uses Upstash
+  REST when `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN` are set and an in-memory fixed
+  window otherwise (per serverless instance, reset on deploy). Set Upstash before launch to get
+  the shared limits in `security-and-reliability.md` §3.
+- **Turnstile and Resend are opt-in by environment.** With no `TURNSTILE_SECRET_KEY` the bot
+  check is skipped and the widget renders nothing; with no `RESEND_API_KEY` + `SUPPORT_EMAIL` no
+  email is sent (the feedback row still saves and still appears live in the dashboard). Both turn
+  on from env alone — no code change.
+- **Cashfree/Paddle webhooks are still not built** (§10.2 item 8): there are no
+  subscription/payment tables, so an endpoint would have nothing to write.
 
 ## 11. Change log of this record
 
 | Date | Change |
 | --- | --- |
+| 2026-12-01 | v11: the customer flow writes for real. New `POST /api/feedback` (guest `submit_feedback` RPC, honeypot, Turnstile when configured, 5/hour/IP/page, optional Resend notification fired with `after()`), new `POST /api/review-text` (Groq primary → Gemini fallback over their plain REST APIs, no SDK dependency, pre-written template on every failure, 10/hour/IP + 200/day/page), and the supporting `lib/rate-limit.ts`, `lib/turnstile.ts`, `lib/visitor-hash.ts`, `lib/supabase/guest.ts`, `lib/email/notify.ts`, `components/customer-page/turnstile-widget.tsx`. The review and feedback screens now call the routes and fall back to the §8 templates; the thumb a customer tapped now sets the feedback `sentiment`; `env.example.txt` gained `RESEND_FROM`; §10.1 gained the route evidence and §10.3 the opt-in/limiter notes. |
 | 2026-12-01 | v10: security headers shipped (`security-and-reliability.md` §5) — `next.config.ts` now has `headers()` setting an enforced CSP (Supabase https/wss and Turnstile allow-listed, `object-src`/`frame-ancestors` locked, no `unsafe-eval` in production), `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`; `X-Frame-Options: DENY` and HSTS in production only so local preview iframes still work. `productionBrowserSourceMaps` pinned off, `lib/supabase/server.ts` comment corrected (the session cookie is deliberately not httpOnly), §10.1 gained the `curl -I` and `npm audit` evidence. |
 | 2026-11-30 | v9: password reset completed end to end — the reset email now routes through `/auth/callback?next=/reset-password`, new `app/(auth)/reset-password/page.tsx` (recovery-session check, matched password fields, HIBP check, other sessions revoked, `/dashboard`); §8.11 marked DONE, §10.2 item 4 and README URL-allowlist steps updated. |
 | 2026-11-30 | v1: `SUPABASE_STATUS.md` — done/pending summary (commit `623f7b2`). |

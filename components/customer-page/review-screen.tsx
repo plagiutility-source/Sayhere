@@ -7,9 +7,11 @@ import type { ReviewDestination } from "@/lib/mock/customer-page";
 import { reviewSiteLabel } from "@/lib/validation/page-config";
 import { Confetti } from "./confetti";
 import { CheckIcon, CopyIcon, StarIcon } from "./icons";
+import { TurnstileWidget } from "./turnstile-widget";
 import {
   fallbackReviewText,
   generateReviewText,
+  type GeneratedReview,
   type ReviewAnswers,
   type ReviewGenMode,
 } from "@/lib/mock/review";
@@ -60,6 +62,52 @@ async function copyToClipboard(value: string): Promise<boolean> {
   }
 }
 
+/**
+ * Real generation goes through `POST /api/review-text` (Groq primary, Gemini
+ * fallback, pre-written template on every failure). The dev-only `?mock=` modes
+ * keep their local behaviour so those UI states stay reachable.
+ */
+const BOT_CHECK_ENABLED = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
+
+async function requestReviewText(input: {
+  slug: string;
+  businessType: BusinessType;
+  mode: ReviewGenMode;
+  answers: ReviewAnswers;
+  turnstileToken: string;
+}): Promise<GeneratedReview> {
+  if (input.mode !== "normal") {
+    return generateReviewText(input.slug, {
+      businessType: input.businessType,
+      mode: input.mode,
+      answers: input.answers,
+    });
+  }
+
+  const response = await fetch("/api/review-text", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      slug: input.slug,
+      businessType: input.businessType,
+      answers: input.answers,
+      turnstileToken: input.turnstileToken,
+    }),
+  });
+
+  if (!response.ok) throw new Error("review_text_failed");
+
+  const data = (await response.json()) as {
+    text?: unknown;
+    usedFallback?: unknown;
+  };
+  if (typeof data?.text !== "string" || !data.text.trim()) {
+    throw new Error("review_text_empty");
+  }
+
+  return { text: data.text, usedFallback: data.usedFallback === true };
+}
+
 export function ReviewScreen({
   slug,
   businessType,
@@ -77,15 +125,27 @@ export function ReviewScreen({
   const [usedFallback, setUsedFallback] = useState(false);
   const [copied, setCopied] = useState(false);
   const [posted, setPosted] = useState(false);
+  // `null` = the widget is still solving; `""` = no bot check needed.
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(
+    BOT_CHECK_ENABLED ? null : "",
+  );
 
   useEffect(() => {
+    // With Turnstile configured, wait for the token: the server rejects a
+    // missing one, and the customer would get the template for no reason.
+    if (BOT_CHECK_ENABLED && turnstileToken === null) return;
+
     let active = true;
     setLoading(true);
     setCopied(false);
 
-    // TODO(stage 5): verify the Cloudflare Turnstile token here (server-side
-    // siteverify) BEFORE requesting AI text. Nothing is loaded in Stage 1.
-    generateReviewText(slug, { businessType, mode, answers })
+    requestReviewText({
+      slug,
+      businessType,
+      mode,
+      answers,
+      turnstileToken: turnstileToken ?? "",
+    })
       .then((result) => {
         if (!active) return;
         setText(result.text);
@@ -93,7 +153,7 @@ export function ReviewScreen({
         setLoading(false);
       })
       .catch(() => {
-        // Both providers failed in the real build -> pre-written fallback
+        // No provider available, or the route failed -> pre-written fallback
         // template, with no error shown to the customer (section 8).
         if (!active) return;
         setText(fallbackReviewText(businessType));
@@ -104,7 +164,7 @@ export function ReviewScreen({
     return () => {
       active = false;
     };
-  }, [slug, businessType, mode, answers]);
+  }, [slug, businessType, mode, answers, turnstileToken]);
 
   async function handleCopy() {
     const ok = await copyToClipboard(text);
@@ -137,10 +197,8 @@ export function ReviewScreen({
             : "Copy it, then paste it on Google."}
         </p>
 
-        {/* Turnstile placeholder: the bot check runs before generation in Stage 5. */}
-        <p className="mt-sm text-center text-[12px] text-ink-muted">
-          Bot check placeholder — wired in a later stage.
-        </p>
+        {/* Cloudflare Turnstile: rendered only when a site key is configured. */}
+        <TurnstileWidget onToken={setTurnstileToken} action="review-text" />
 
         <div
           className="mt-lg rounded-card border border-black/10 bg-white p-lg shadow-soft"

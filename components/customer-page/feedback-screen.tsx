@@ -4,10 +4,13 @@ import { useState, type FormEvent } from "react";
 import type { BrandTheme } from "@/lib/brand/theme";
 import { Spinner } from "@/components/spinner";
 import { MAX_FEEDBACK_LENGTH, validateFeedback } from "@/lib/customer-page";
-import { feedbackMessages, submitFeedback } from "@/lib/mock/review";
+import { feedbackMessages } from "@/lib/mock/review";
 import { BackButton } from "./back-button";
+import { TurnstileWidget } from "./turnstile-widget";
 
 const MESSAGE_ERROR = "Please enter 1 to 1000 characters.";
+
+const BOT_CHECK_ENABLED = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
 
 /** Prominent but neutral (no red/alarm) — brand-guide.md "Tone by Moment". */
 const PROMINENT_BUTTON =
@@ -16,15 +19,63 @@ const PROMINENT_BUTTON =
 type SubmitStatus = "idle" | "submitting" | "rate_limited" | "generic";
 
 /**
+ * The real submission: `POST /api/feedback` writes the row through the
+ * `submit_feedback` guest RPC, so the owner sees it in the dashboard (and by
+ * email once Resend is configured). The customer only sees success when the
+ * row exists; every failure becomes the friendly generic message.
+ */
+async function sendFeedback(input: {
+  slug: string;
+  sentiment: "positive" | "negative";
+  message: string;
+  email?: string;
+  honeypot: string;
+  turnstileToken: string | null;
+}): Promise<{ ok: true } | { ok: false; code: "rate_limited" | "generic" }> {
+  try {
+    const response = await fetch("/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        slug: input.slug,
+        sentiment: input.sentiment,
+        message: input.message,
+        email: input.email ?? "",
+        honeypot: input.honeypot,
+        turnstileToken: input.turnstileToken ?? "",
+      }),
+    });
+
+    const data = (await response.json().catch(() => null)) as {
+      ok?: boolean;
+      code?: string;
+    } | null;
+
+    if (response.ok && data?.ok) return { ok: true };
+    return {
+      ok: false,
+      code: data?.code === "rate_limited" ? "rate_limited" : "generic",
+    };
+  } catch {
+    return { ok: false, code: "generic" };
+  }
+}
+
+/**
  * Private feedback form (PRD 3.2, security section 3 / 4A). Reached from the
  * fair chooser, by happy and unhappy customers alike (owner request,
  * 2026-10-14), so the copy is neutral and never blames the customer.
  */
 export function FeedbackScreen({
+  slug,
+  sentiment,
   theme,
   onSuccess,
   onBack,
 }: {
+  slug: string;
+  /** Which thumb opened the chooser; the owner sees it on the feedback row. */
+  sentiment: "positive" | "negative";
   theme: BrandTheme;
   onSuccess: () => void;
   onBack: () => void;
@@ -35,6 +86,10 @@ export function FeedbackScreen({
   const [messageError, setMessageError] = useState<string>();
   const [emailError, setEmailError] = useState<string>();
   const [status, setStatus] = useState<SubmitStatus>("idle");
+  // `null` = Turnstile still solving; `""` = no bot check configured.
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(
+    BOT_CHECK_ENABLED ? null : "",
+  );
 
   const submitting = status === "submitting";
   const overLimit = message.length > MAX_FEEDBACK_LENGTH;
@@ -64,10 +119,13 @@ export function FeedbackScreen({
     setEmailError(undefined);
     setStatus("submitting");
 
-    const result = await submitFeedback({
+    const result = await sendFeedback({
+      slug,
+      sentiment,
       message: message.trim(),
       email: email.trim() || undefined,
       honeypot,
+      turnstileToken,
     });
 
     if (result.ok) {
@@ -174,11 +232,8 @@ export function FeedbackScreen({
           />
         </div>
 
-        {/* TODO(stage 5): load Cloudflare Turnstile here and verify the token
-            server-side before accepting the submission. Nothing loads in Stage 1. */}
-        <p className="rounded-control border border-dashed border-black/15 px-md py-sm text-center text-[12px] text-ink-muted">
-          Bot check placeholder — wired in a later stage.
-        </p>
+        {/* Cloudflare Turnstile: rendered only when a site key is configured. */}
+        <TurnstileWidget onToken={setTurnstileToken} action="feedback" />
 
         {statusMessage ? (
           <p
